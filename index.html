@@ -177,6 +177,14 @@
   .chat-del-btn svg{width:21px;height:21px;display:block;color:#8696a0}
   .chat-del-btn:active svg{color:#e53935}
   .icon-btn svg{width:16px;height:16px;vertical-align:-3px}
+  .unread-badge{background:#25d366;color:#fff;font-size:12px;font-weight:800;min-width:22px;
+    height:22px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;
+    padding:0 6px;flex:0 0 auto}
+  .chat-row .last-msg{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:56vw}
+  .chat-row.has-unread .person-name{font-weight:800;color:#111}
+  .chat-row.has-unread .last-msg{color:#111;font-weight:600}
+  .chat-time{font-size:12px;color:#667781;flex:0 0 auto;text-align:right}
+  .chat-time.unread{color:#25d366;font-weight:700}
   .pw-wrap{position:relative}
   .pw-wrap input{padding-right:52px}
   .pw-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:0;font-size:21px;cursor:pointer;padding:8px;border-radius:50%}
@@ -457,7 +465,7 @@
   <button data-tab="home" class="active"><span class="ic">🏠</span>Home</button>
   <button data-tab="discover"><span class="ic">🔍</span>Discover</button>
   <button data-tab="requests"><span class="ic">💌</span>Requests<span class="nav-badge hidden" id="reqBadge">0</span></button>
-  <button data-tab="chat"><span class="ic">💬</span>Chat</button>
+  <button data-tab="chat"><span class="ic">💬</span>Chat<span class="nav-badge hidden" id="chatBadge">0</span></button>
   <button data-tab="profile"><span class="ic">👤</span>Profile</button>
   <button data-tab="admin" id="adminNavBtn" class="hidden"><span class="ic">👑</span>Admin</button>
 </nav>
@@ -948,7 +956,7 @@ async function loadData() {
       .order("created_at", { ascending: false }),
     sb.from("private_photos").select("*").eq("user_id", me)
       .order("created_at", { ascending: false }),
-    sb.from("messages").select("sender_id, receiver_id")
+    sb.from("messages").select("sender_id, receiver_id, body, created_at, read_at")
       .or(`sender_id.eq.${me},receiver_id.eq.${me}`)
       .order("created_at", { ascending: false }).limit(500),
     sb.from("conversations").select("other_id").eq("user_id", me),
@@ -964,6 +972,15 @@ async function loadData() {
   state.myLikes = new Set((likesRes.data || []).map((l) => l.post_id));
   state.privateRequests = ppRes.data || [];
   state.myPrivatePhotos = myPpRes.data || [];
+  state.unreadCounts = {};
+  state.lastMsg = {};
+  for (const m of (msgRes.data || [])) {
+    const other = m.sender_id === me ? m.receiver_id : m.sender_id;
+    if (!state.lastMsg[other]) state.lastMsg[other] = m;
+    if (m.receiver_id === me && !m.read_at) {
+      state.unreadCounts[m.sender_id] = (state.unreadCounts[m.sender_id] || 0) + 1;
+    }
+  }
   state.directPartners = new Set([
     ...(msgRes.data || []).map((m) => m.sender_id === me ? m.receiver_id : m.sender_id),
     ...((convRes && convRes.data) || []).map((c) => c.other_id),
@@ -1021,6 +1038,12 @@ function renderAll() {
   const badge = $("reqBadge");
   badge.textContent = incoming;
   badge.classList.toggle("hidden", incoming === 0);
+  const unreadTotal = Object.values(state.unreadCounts || {}).reduce((a, b) => a + b, 0);
+  const chatBadge = $("chatBadge");
+  if (chatBadge) {
+    chatBadge.textContent = unreadTotal > 99 ? "99+" : unreadTotal;
+    chatBadge.classList.toggle("hidden", unreadTotal === 0);
+  }
 }
 
 function fillEditForm() {
@@ -1621,16 +1644,31 @@ function renderChatList() {
   const set = chatSettings();
   const favs = set.favouriteChats || [];
   const people = [...matched, ...direct]
-    .sort((a, b) => (favs.includes(b.id) ? 1 : 0) - (favs.includes(a.id) ? 1 : 0));
-  $("chatList").innerHTML = people.length ? people.map((p) => `
-    <div class="chat-row" data-action="open-chat" data-id="${p.id}">
+    .sort((a, b) => {
+      const favDiff = (favs.includes(b.id) ? 1 : 0) - (favs.includes(a.id) ? 1 : 0);
+      if (favDiff) return favDiff;
+      const ta = state.lastMsg && state.lastMsg[a.id] ? state.lastMsg[a.id].created_at : "";
+      const tb = state.lastMsg && state.lastMsg[b.id] ? state.lastMsg[b.id].created_at : "";
+      return tb.localeCompare(ta);
+    });
+  $("chatList").innerHTML = people.length ? people.map((p) => {
+    const unread = (state.unreadCounts || {})[p.id] || 0;
+    const last = state.lastMsg && state.lastMsg[p.id];
+    const timeText = last ? new Date(last.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+    return `
+    <div class="chat-row ${unread ? "has-unread" : ""}" data-action="open-chat" data-id="${p.id}">
       ${avatarHtml(p)}
       <div class="grow">
         <div class="person-name">${esc(p.name)}${p.age ? ", " + p.age : ""}${favs.includes(p.id) ? " ⭐" : ""}${(set.mutedChats || []).includes(p.id) ? " 🔕" : ""}</div>
-        <div class="person-meta">${esc(p.city || "Tap to chat")}</div>
+        <div class="person-meta last-msg">${last ? esc(last.body || "") : esc(p.city || "Tap to chat")}</div>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px">
+        ${timeText ? `<span class="chat-time ${unread ? "unread" : ""}">${timeText}</span>` : ""}
+        ${unread ? `<span class="unread-badge">${unread > 99 ? "99+" : unread}</span>` : ""}
       </div>
       <button class="chat-del-btn" data-action="delete-chat-name" data-id="${p.id}" title="Delete this chat">${TRASH_ICON}</button>
-    </div>`).join("")
+    </div>`;
+  }).join("")
   : `<div class="empty"><span class="big">💬</span><h3>No chats yet</h3>
        <p>Go to Discover and tap Chat — you can send 4 direct messages to anyone.</p></div>`;
 }
