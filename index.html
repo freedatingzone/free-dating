@@ -2286,13 +2286,21 @@ $("emojiPanel").innerHTML = EMOJI_CATS.map(([cat, list]) =>
   `<div class="emoji-cat">${cat}</div><div class="emoji-grid">` +
   [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(list)].map((x) => x.segment).filter((e) => e.trim()).map((e) => `<button type="button" data-emoji="${e}">${e}</button>`).join("") +
   `</div>`).join("");
-$("emojiBtn").onclick = () => $("emojiPanel").classList.toggle("hidden");
+$("emojiBtn").onclick = (e) => { e.stopPropagation(); $("emojiPanel").classList.toggle("hidden"); };
 $("emojiPanel").addEventListener("click", (e) => {
   const b = e.target.closest("[data-emoji]");
   if (!b) return;
   const input = $("chatText");
   input.value += b.dataset.emoji;
+  $("emojiPanel").classList.add("hidden");
+  syncChatButtons();
   input.focus();
+});
+document.addEventListener("click", (e) => {
+  const panel = $("emojiPanel");
+  if (!panel.classList.contains("hidden") && !panel.contains(e.target) && e.target.id !== "emojiBtn" && !$("emojiBtn").contains(e.target)) {
+    panel.classList.add("hidden");
+  }
 });
 
 /* ---------- Voice messages ---------- */
@@ -2809,6 +2817,12 @@ window.addEventListener("pagehide", deleteChatOnExitNow);
 window.addEventListener("beforeunload", deleteChatOnExitNow);
 window.addEventListener("popstate", () => {
   if (state.pickingFile) return;
+  const ep = $("emojiPanel");
+  if (ep && !ep.classList.contains("hidden")) {
+    ep.classList.add("hidden");
+    history.pushState({ chat: true }, "");
+    return;
+  }
   if (document.body.classList.contains("chat-open")) {
     deleteChatOnExitNow();
     closeChat();
