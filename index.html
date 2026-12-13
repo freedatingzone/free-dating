@@ -12,6 +12,12 @@
 <meta property="og:url" content="https://freedatingzone.github.io/free-dating/">
 <link rel="canonical" href="https://freedatingzone.github.io/free-dating/">
 <meta name="theme-color" content="#e91e63">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="DatingSpark">
 <style>
   :root{
     --pink:#e91e63; --pink-dark:#c2185b; --orange:#ff7043;
@@ -286,6 +292,7 @@
     <div id="tab-home" class="tab-page">
       <h2 class="section-title">Home 🏠</h2>
       <p class="section-sub">See new posts from people.</p>
+      <button class="btn-main" id="installBtn" style="margin:0 0 10px;background:#111">📱 Install DatingSpark app</button>
       <button class="btn-main invite-open" style="margin:0 0 10px">💌 Invite friends to DatingSpark</button>
       <button class="btn-soft" id="alertBtn" style="width:100%;margin:0 0 14px;padding:13px">🔔 Turn on message alerts (ring sound)</button>
       <div class="card post-box" style="margin-top:0">
@@ -2554,6 +2561,25 @@ document.addEventListener("click", async (e) => {
     toast(err.message || "Could not delete. Try again.");
   }
 });
+
+/* ---------- Install as app (PWA) ---------- */
+let installPrompt = null;
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  installPrompt = e;
+});
+$("installBtn").onclick = async () => {
+  if (installPrompt) {
+    installPrompt.prompt();
+    await installPrompt.userChoice;
+    installPrompt = null;
+  } else {
+    toast("Chrome menu (⋮) dabao, phir 'Add to Home screen' / 'Install app' choose karo 📱");
+  }
+};
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
 
 /* ---------- Invite friends ---------- */
 document.querySelectorAll(".invite-open").forEach((b) => { b.onclick = () => {

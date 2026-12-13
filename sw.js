@@ -24,3 +24,8 @@ self.addEventListener("notificationclick", (event) => {
     })
   );
 });
+
+self.addEventListener("fetch", (event) => {
+  // Network first so users always get the latest version.
+  event.respondWith(fetch(event.request).catch(() => caches.match(event.request)));
+});
