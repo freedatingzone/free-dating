@@ -2970,10 +2970,11 @@ async function loadAdmin() {
     <div class="row-card">
       ${avatarHtml(u)}
       <div class="grow">
-        <div class="person-name">${esc(u.name)}${u.age ? ", " + u.age : ""}${u.is_admin ? " 👑" : ""}${isOnline(u.last_seen_at) ? " 🟢" : ""}</div>
+        <div class="person-name">${esc(u.name)}${u.age ? ", " + u.age : ""}${u.is_admin ? " 👑" : ""}${u.is_banned ? " 🚫 stopped" : ""}${isOnline(u.last_seen_at) ? " 🟢" : ""}</div>
         <div class="person-meta">${esc(u.city || "")} ${u.last_seen_at ? "· last seen " + new Date(u.last_seen_at).toLocaleString() : ""}</div>
       </div>
-      ${u.id !== state.user.id ? `<button class="chat-del-btn" data-admin="del-user" data-id="${u.id}" title="Delete user">${TRASH_ICON}</button>` : ""}
+      ${u.id !== state.user.id ? `<button class="btn-soft" data-admin="${u.is_banned ? "unban-user" : "ban-user"}" data-id="${u.id}">${u.is_banned ? "✅ Allow" : "🚫 Stop"}</button>
+      <button class="chat-del-btn" data-admin="del-user" data-id="${u.id}" title="Delete user">${TRASH_ICON}</button>` : ""}
     </div>`).join("");
 
   $("adminPosts").innerHTML = posts.length ? posts.map((post) => `
@@ -2996,16 +2997,31 @@ document.addEventListener("click", async (e) => {
         .filter((m) => [m.sender_id, m.receiver_id].sort().join("|") ===
                         [btn.dataset.a, btn.dataset.b].sort().join("|"))
         .reverse();
+      for (const m of msgs) {
+        if (m.media_path && !m.media_url) {
+          const bucket = m.view_once ? "once" : "chat-media";
+          const { data: signed } = await sb.storage.from(bucket).createSignedUrl(m.media_path, 3600);
+          if (signed) m.media_url = signed.signedUrl;
+        }
+      }
       showModal(`
         <h3>💬 ${esc(state.adminNameOf(btn.dataset.a))} ↔ ${esc(state.adminNameOf(btn.dataset.b))}</h3>
         <div style="max-height:55vh;overflow-y:auto;display:flex;flex-direction:column;gap:8px;margin-top:12px">
           ${msgs.map((m) => `<div class="bubble ${m.sender_id === btn.dataset.a ? "them" : "me"}">
             <b>${esc(state.adminNameOf(m.sender_id))}:</b> ${esc(m.body || "")}
-            ${m.media_url && m.media_type !== "audio" ? `<img class="chat-photo" src="${esc(m.media_url)}">` : ""}
-            <span class="time">${new Date(m.created_at).toLocaleString()}</span></div>`).join("") || "<p class='muted'>No messages.</p>"}
+            ${m.media_url && m.media_type === "audio" ? `<audio controls preload="metadata" src="${esc(m.media_url)}" style="width:220px;max-width:100%"></audio>` : m.media_url ? `<img class="chat-photo" src="${esc(m.media_url)}">` : ""}
+            <span class="time">${new Date(m.created_at).toLocaleString()}</span>
+            <button data-admin="del-message" data-id="${m.id}" style="background:none;border:0;color:#c0392b;font-weight:700;cursor:pointer">Delete</button></div>`).join("") || "<p class='muted'>No messages.</p>"}
         </div>
         <div class="actions"><button class="btn-grey" id="adminViewClose">Close</button></div>`);
       $("adminViewClose").onclick = closeModal;
+      return;
+    }
+    if (action === "ban-user" || action === "unban-user") {
+      const { error } = await sb.rpc("admin_set_ban", { target_id: btn.dataset.id, banned: action === "ban-user" });
+      if (error) throw error;
+      toast(action === "ban-user" ? "User stopped 🚫" : "User allowed ✅");
+      await loadAdmin();
       return;
     }
     const labels = {
@@ -3013,10 +3029,12 @@ document.addEventListener("click", async (e) => {
       "del-chat": "Delete this whole chat for both people?",
       "del-user": "Delete this user and their profile?",
       "del-post": "Delete this post?",
+      "del-message": "Delete this message?",
     };
     const ok = await confirmModal(labels[action] || "Delete?", "This cannot be undone.", "Yes, delete");
     if (!ok) return;
-    if (action === "del-report") await sb.from("reports").delete().eq("id", btn.dataset.id);
+    if (action === "del-message") { await sb.from("messages").delete().eq("id", btn.dataset.id); closeModal(); }
+    else if (action === "del-report") await sb.from("reports").delete().eq("id", btn.dataset.id);
     else if (action === "del-post") await sb.from("posts").delete().eq("id", btn.dataset.id);
     else if (action === "del-user") await sb.from("profiles").delete().eq("id", btn.dataset.id);
     else if (action === "del-chat") {
@@ -3121,6 +3139,13 @@ function showOnly(viewId) {
 }
 
 async function enterApp() {
+  if (state.myProfile && state.myProfile.is_banned) {
+    showModal(`<h3>🚫 Account stopped</h3>
+      <p class="muted">Your account has been stopped by the admin.</p>
+      <div class="actions"><button class="btn-primary" id="bannedLogout">Log out</button></div>`);
+    $("bannedLogout").onclick = async () => { closeModal(); await logout(); };
+    return;
+  }
   updateAlertBtn();
   startInboxAlerts();
   $("adminNavBtn").classList.toggle("hidden", !isAdmin());
