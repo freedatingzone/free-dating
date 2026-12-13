@@ -278,15 +278,15 @@
 
       <!-- Signup -->
       <form id="signupForm" class="hidden">
-        <label for="signupName">FULL NAME</label>
+        <label for="signupName">👤 FULL NAME</label>
         <input id="signupName" type="text" autocomplete="name" maxlength="60" placeholder="e.g. Ali" required>
         <label for="signupEmail">Email</label>
         <input id="signupEmail" type="email" autocomplete="email" placeholder="you@example.com" required>
         <label for="signupPassword">Password (at least 8 characters)</label>
         <div class="pw-wrap"><input id="signupPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Make a strong password" required><button type="button" class="pw-eye" data-pw="signupPassword" title="Show password">👁️</button></div>
-        <label for="signupCity">CITY / COUNTRY</label>
+        <label for="signupCity">📍 CITY / COUNTRY</label>
         <input id="signupCity" type="text" maxlength="60" placeholder="Example: Dubai, UAE">
-        <label for="signupGender">GENDER</label>
+        <label for="signupGender">⚧ GENDER</label>
         <select id="signupGender" required>
           <option value="">Select</option><option>Male</option><option>Female</option>
           <option>Transgender</option><option>Other</option><option>Prefer not to say</option>
@@ -319,7 +319,7 @@
       <input id="setupDob" type="date" required>
       <label for="setupCity">City</label>
       <input id="setupCity" type="text" maxlength="60" placeholder="e.g. Dubai">
-      <label for="setupBio">ABOUT ME</label>
+      <label for="setupBio">💬 ABOUT ME</label>
       <textarea id="setupBio" maxlength="500" rows="3" placeholder="I like music, travel and good coffee..."></textarea>
       <button class="btn-main" id="setupSaveBtn">Save profile and start</button>
       <div class="center"><button class="link-btn" id="setupLogoutBtn">Log out</button></div>
@@ -413,8 +413,18 @@
 
     <!-- PROFILE -->
     <div id="tab-profile" class="tab-page hidden">
-      <h2 class="section-title">My Profile 👤</h2>
-      <p class="section-sub">This is how people see you.</p>
+      <div style="display:flex;align-items:flex-start;justify-content:space-between">
+        <div><h2 class="section-title">My Profile 👤</h2>
+        <p class="section-sub">This is how people see you.</p></div>
+        <div style="position:relative">
+          <button id="profileDots" type="button" style="background:none;border:0;font-size:26px;cursor:pointer;padding:4px 10px">⋮</button>
+          <div id="profileMenu" class="hidden" style="position:absolute;right:0;top:40px;background:#fff;border:1px solid #f3d7e0;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.15);min-width:220px;z-index:60;overflow:hidden">
+            <button data-pmenu="preview" style="display:block;width:100%;text-align:left;background:none;border:0;padding:13px 16px;font-size:15px;cursor:pointer">👀 Preview my profile</button>
+            <button data-pmenu="share" style="display:block;width:100%;text-align:left;background:none;border:0;padding:13px 16px;font-size:15px;cursor:pointer">💌 Share DatingSpark</button>
+            <button data-pmenu="logout" style="display:block;width:100%;text-align:left;background:none;border:0;padding:13px 16px;font-size:15px;cursor:pointer">🚪 Log out</button>
+          </div>
+        </div>
+      </div>
       <div class="card" style="margin-top:0">
         <div style="position:relative;width:120px;height:120px;margin:6px auto 14px">
           <img id="editPhotoPreview" class="profile-photo-preview hidden" alt="Your profile photo" style="width:120px;height:120px;border-radius:50%;object-fit:cover">
@@ -429,7 +439,7 @@
           <option value="">Select</option><option>Male</option><option>Female</option>
           <option>Transgender</option><option>Other</option><option>Prefer not to say</option>
         </select>
-        <label for="editAge">AGE</label>
+        <label for="editAge">🎂 AGE</label>
         <input id="editAge" type="number" min="18" max="110">
         <label for="editCity">CITY / COUNTRY</label>
         <input id="editCity" type="text" maxlength="60">
@@ -440,8 +450,7 @@
       <div class="card">
         <h3>🔒 My private photos</h3>
         <p class="muted" style="margin:8px 0">These photos are locked. Nobody can see them unless they send you a private photo request and you accept it.</p>
-        <label for="privatePhotoInput">Add a private photo (max 5MB)</label>
-        <input id="privatePhotoInput" type="file" accept="image/*">
+        <input id="privatePhotoInput" type="file" accept="image/*" class="hidden">
         <div id="myPrivateGrid" class="private-grid"></div>
       </div>
       <div class="card">
@@ -953,6 +962,7 @@ $("editSaveBtn").onclick = async () => {
       isSetup: false,
     });
     toast("Profile updated ✅");
+    btn.disabled = true; btn.style.opacity = ".55";
     renderAll();
   } catch (err) {
     toast(err.message || "Could not save changes.");
@@ -1351,14 +1361,14 @@ async function openProfileView(id) {
     </div>
     <h4>About</h4>
     <p>${esc(p.bio || "No bio written yet.")}</p>
-    ${actionButtonsHtml(p.id)}
-    ${p.has_private_photos ? `<div class="big-actions">${privatePhotoButtonHtml(p.id)}</div>` : ""}
+    ${p.id === state.user.id ? `<p class="muted" style="text-align:center">👀 This is how people see your profile.</p>` : actionButtonsHtml(p.id)}
+    ${p.id !== state.user.id && p.has_private_photos ? `<div class="big-actions">${privatePhotoButtonHtml(p.id)}</div>` : ""}
     <h4>Public posts</h4>
     ${postHtml}
-    <div style="display:flex;gap:16px;justify-content:center;margin:14px 0 4px">
+    ${p.id === state.user.id ? "" : `<div style="display:flex;gap:16px;justify-content:center;margin:14px 0 4px">
       <button data-action="report" data-id="${p.id}" style="background:none;border:0;color:#888;font-size:14px">🚩 Report</button>
       <button data-action="block" data-id="${p.id}" style="background:none;border:0;color:#888;font-size:14px">🚫 Block</button>
-    </div>
+    </div>`}
     <div class="actions"><button class="btn-grey" onclick="closeModal()">Close</button></div>`);
 }
 
@@ -1512,8 +1522,10 @@ function privatePhotoButtonHtml(otherId) {
 async function renderMyPrivatePhotos() {
   const grid = $("myPrivateGrid");
   if (!grid) return;
+  const addBox = `<button type="button" id="ppAddBox" style="aspect-ratio:1;border:2px dashed #e0245e;border-radius:12px;background:#fff5f8;color:#e0245e;font-size:34px;cursor:pointer">+</button>`;
   if (!state.myPrivatePhotos.length) {
-    grid.innerHTML = `<p class="muted">No private photos yet. Add one above — it stays locked. 🔒</p>`;
+    grid.innerHTML = addBox + `<p class="muted" style="grid-column:span 2;align-self:center">No private photos yet. Tap + to add one — it stays locked. 🔒</p>`;
+    $("ppAddBox").onclick = () => $("privatePhotoInput").click();
     return;
   }
   const items = await Promise.all(state.myPrivatePhotos.map(async (ph) => {
@@ -1521,10 +1533,12 @@ async function renderMyPrivatePhotos() {
     return { ph, url: data ? data.signedUrl : "" };
   }));
   grid.innerHTML = items.map(({ ph, url }) => `
-    <div class="pp">
+    <div class="pp" style="position:relative">
       <img src="${esc(url)}" alt="Private photo">
+      <span style="position:absolute;left:6px;bottom:6px;background:rgba(0,0,0,.55);color:#fff;border-radius:8px;padding:2px 7px;font-size:13px">🔒</span>
       <button data-action="pp-delete" data-id="${ph.id}" data-path="${esc(ph.media_path)}" title="Delete">✕</button>
-    </div>`).join("");
+    </div>`).join("") + addBox;
+  $("ppAddBox").onclick = () => $("privatePhotoInput").click();
 }
 
 $("privatePhotoInput").addEventListener("change", async () => {
@@ -3226,6 +3240,30 @@ document.addEventListener("click", async (e) => {
     toast(err.message || "Could not delete. Try again.");
   }
 });
+
+/* ---------- Profile dots menu + save state ---------- */
+$("profileDots").onclick = (e) => { e.stopPropagation(); $("profileMenu").classList.toggle("hidden"); };
+document.addEventListener("click", (e) => {
+  if (!e.target.closest("#profileMenu")) $("profileMenu").classList.add("hidden");
+});
+document.querySelectorAll("[data-pmenu]").forEach((b) => {
+  b.onclick = () => {
+    $("profileMenu").classList.add("hidden");
+    if (b.dataset.pmenu === "preview") openProfileView(state.user.id);
+    else if (b.dataset.pmenu === "share") document.querySelector(".invite-open").click();
+    else if (b.dataset.pmenu === "logout") logout();
+  };
+});
+function markProfileDirty() {
+  const btn = $("editSaveBtn");
+  btn.disabled = false; btn.style.opacity = "1";
+}
+["editName","editGender","editAge","editCity","editBio"].forEach((id) => {
+  $(id).addEventListener("input", markProfileDirty);
+  $(id).addEventListener("change", markProfileDirty);
+});
+$("editSaveBtn").disabled = true;
+$("editSaveBtn").style.opacity = ".55";
 
 /* ---------- Install as app (PWA) ---------- */
 let installPrompt = null;
