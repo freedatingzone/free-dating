@@ -110,7 +110,9 @@
   .bubble.me{align-self:flex-end;background:#d9fdd3;border-top-right-radius:0}
   .bubble.them{align-self:flex-start;background:#fff;border-top-left-radius:0}
   .bubble .time{display:block;font-size:10.5px;color:#667781;margin-top:2px;text-align:right}
-  .bubble .ticks{color:#53bdeb;font-size:11px;letter-spacing:-3px;margin-left:5px}
+  .bubble .ticks{color:#8696a0;font-size:11px;letter-spacing:-3px;margin-left:5px}
+  .bubble .ticks.seen{color:#53bdeb}
+  .online-dot{color:#00a884;font-weight:700}
   .chat-input{display:flex;align-items:flex-end;gap:7px;padding:8px;background:transparent}
   .chat-pill{flex:1;display:flex;align-items:center;gap:2px;background:#fff;border-radius:26px;padding:3px 8px 3px 4px;box-shadow:0 1px 2px rgba(11,20,26,.16);min-height:50px}
   .chat-pill input{flex:1;border:0!important;outline:0!important;background:transparent!important;padding:10px 6px!important;font-size:16px;min-width:0;box-shadow:none!important}
@@ -886,6 +888,7 @@ async function loadData() {
 }
 
 async function refresh() {
+  heartbeat();
   try { await loadData(); renderAll(); }
   catch (err) { toast(err.message || "Could not load. Check your internet."); }
 }
@@ -1517,10 +1520,49 @@ function updateChatBanner(otherId, myCount) {
   }
 }
 
+
+/* ---------- Online presence + WhatsApp ticks ----------
+   Single grey tick  = sent, they are offline
+   Double grey tick  = delivered, they came online
+   Double blue tick  = they opened the chat and saw it */
+function isOnline(lastSeen) {
+  return !!lastSeen && (Date.now() - new Date(lastSeen).getTime() < 75000);
+}
+function updateOnlineMeta() {
+  const meta = $("chatMeta");
+  if (!meta || !state.activeChatId) return;
+  const p = profileById(state.activeChatId);
+  const base = p ? [p.age ? p.age + " years" : "", p.city || ""].filter(Boolean).join(" · ") : "";
+  if (isOnline(state.otherLastSeen)) {
+    meta.innerHTML = '<span class="online-dot">online</span>';
+  } else if (state.otherLastSeen) {
+    const d = new Date(state.otherLastSeen);
+    const today = new Date().toDateString() === d.toDateString();
+    meta.textContent = "last seen " + (today
+      ? "today at " + d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+      : d.toLocaleDateString([], { day: "numeric", month: "short" }) + " at " +
+        d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+  } else {
+    meta.textContent = base;
+  }
+}
+async function heartbeat() {
+  if (!state.user || document.hidden) return;
+  await sb.from("profiles")
+    .update({ last_seen_at: new Date().toISOString() })
+    .eq("id", state.user.id);
+}
+setInterval(heartbeat, 30000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) heartbeat(); });
+
 async function loadMessages() {
   const otherId = state.activeChatId;
   if (!otherId) return;
   const me = state.user.id;
+  const { data: otherProfile } = await sb.from("profiles")
+    .select("last_seen_at").eq("id", otherId).maybeSingle();
+  state.otherLastSeen = otherProfile ? otherProfile.last_seen_at : null;
+  updateOnlineMeta();
   const { data, error } = await sb.from("messages").select("*")
     .or(`and(sender_id.eq.${me},receiver_id.eq.${otherId}),and(sender_id.eq.${otherId},receiver_id.eq.${me})`)
     .order("created_at", { ascending: true }).limit(300);
@@ -1528,7 +1570,13 @@ async function loadMessages() {
   if (error) { box.innerHTML = `<p class="muted center">Could not load messages.</p>`; return; }
   box.innerHTML = (data && data.length)
     ? data.map((m) => {
-        const time = `<span class="time">${new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}${m.sender_id === me ? '<span class="ticks">✓✓</span>' : ""}</span>`;
+        let ticks = "";
+        if (m.sender_id === me) {
+          if (m.read_at) ticks = '<span class="ticks seen">✓✓</span>';
+          else if (state.otherLastSeen && new Date(state.otherLastSeen) >= new Date(m.created_at)) ticks = '<span class="ticks">✓✓</span>';
+          else ticks = '<span class="ticks">✓</span>';
+        }
+        const time = `<span class="time">${new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}${ticks}</span>`;
         let inner;
         if (m.view_once) {
           if (m.viewed_at || !m.media_path) {
