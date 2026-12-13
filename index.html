@@ -1920,6 +1920,13 @@ function startChatRealtime(otherId) {
         state.typingTimer = setTimeout(updateOnlineMeta, 3600);
       }
     })
+    .on("broadcast", { event: "music" }, (payload) => {
+      const m = payload.payload;
+      if (!m || m.from !== state.activeChatId) return;
+      if (m.action === "play") startMusic(m.url, m.name, false, m.position || 0, m.startAt);
+      else if (m.action === "pause" && state.musicAudio) { state.musicAudio.pause(); updateMusicBar(); }
+      else if (m.action === "stop") stopMusic(false);
+    })
     .on("postgres_changes",
       { event: "INSERT", schema: "public", table: "messages", filter: `receiver_id=eq.${state.user.id}` },
       (payload) => { if (payload.new.sender_id === state.activeChatId) loadMessages(); })
@@ -2287,6 +2294,7 @@ $("chatMenuBtn").onclick = (e) => {
     <button data-menu="timing">⏱ Auto-delete: ${days} day${days === 1 ? "" : "s"}</button>
     <button data-menu="exit">${set.deleteOnExit ? "✅" : "⬜"} Delete chat when I go back</button>
     <button data-menu="shot">${set.screenshotAlert === false ? "⬜" : "✅"} Screenshot alert</button>
+    <button data-menu="music">🎵 Listen to a song together</button>
     <button data-menu="clear">🧹 Clear this chat</button>
     <div class="menu-note">Screenshot alert works where the phone/browser allows it. Some phones do not tell websites about screenshots.</div>`;
   menu.classList.toggle("hidden");
@@ -2301,11 +2309,89 @@ document.addEventListener("click", (e) => {
 });
 
 
+function musicBar() {
+  let bar = $("musicBar");
+  if (!bar) {
+    bar = document.createElement("div");
+    bar.id = "musicBar";
+    bar.style.cssText = "position:fixed;left:10px;right:10px;bottom:86px;z-index:60;background:#222;color:#fff;border-radius:16px;padding:10px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.35)";
+    bar.innerHTML = `<span style="font-size:22px">🎵</span><span id="musicTitle" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>
+      <button id="musicPlayBtn" style="background:#25d366;border:0;border-radius:50%;width:42px;height:42px;font-size:18px;color:#fff">⏸</button>
+      <button id="musicStopBtn" style="background:#444;border:0;border-radius:50%;width:42px;height:42px;font-size:16px;color:#fff">✕</button>`;
+    document.body.appendChild(bar);
+    $("musicPlayBtn").onclick = () => {
+      const a = state.musicAudio; if (!a) return;
+      if (a.paused) {
+        a.play();
+        broadcastMusic({ action: "play", url: state.musicUrl, name: state.musicName, position: a.currentTime, startAt: Date.now() + 600 });
+      } else {
+        a.pause();
+        broadcastMusic({ action: "pause", position: a.currentTime });
+      }
+      updateMusicBar();
+    };
+    $("musicStopBtn").onclick = () => stopMusic(true);
+  }
+  return bar;
+}
+function updateMusicBar() {
+  const btn = $("musicPlayBtn");
+  if (btn && state.musicAudio) btn.textContent = state.musicAudio.paused ? "▶" : "⏸";
+}
+function broadcastMusic(m) {
+  if (state.chatChannel) state.chatChannel.send({ type: "broadcast", event: "music", payload: { from: state.user.id, ...m } });
+}
+function startMusic(url, name, isHost, position, startAt) {
+  stopMusic(false);
+  state.musicUrl = url; state.musicName = name || "Song";
+  const a = new Audio(url);
+  state.musicAudio = a;
+  const bar = musicBar();
+  bar.style.display = "flex";
+  $("musicTitle").textContent = state.musicName + (isHost ? "" : " · listening together");
+  const delay = startAt ? Math.max(0, startAt - Date.now()) : 0;
+  a.addEventListener("loadedmetadata", () => { try { a.currentTime = position || 0; } catch (e) {} });
+  setTimeout(() => {
+    a.play().then(updateMusicBar).catch(() => {
+      updateMusicBar();
+      toast("🎵 Song is playing — tap ▶ to listen together");
+    });
+  }, delay);
+  a.onended = () => stopMusic(false);
+  updateMusicBar();
+}
+function stopMusic(tellOther) {
+  if (state.musicAudio) { state.musicAudio.pause(); state.musicAudio = null; }
+  const bar = $("musicBar"); if (bar) bar.style.display = "none";
+  if (tellOther) broadcastMusic({ action: "stop" });
+}
+async function pickSongTogether() {
+  const input = document.createElement("input");
+  input.type = "file"; input.accept = "audio/*";
+  input.onchange = async () => {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) { toast("Song is too big. Max 10MB."); return; }
+    toast("Uploading song... 🎵");
+    const ext = (file.name.split(".").pop() || "mp3").toLowerCase().replace(/[^a-z0-9]/g, "") || "mp3";
+    const path = `${state.user.id}/music-${Date.now()}.${ext}`;
+    const { error } = await sb.storage.from("media").upload(path, file, { contentType: file.type || "audio/mpeg" });
+    if (error) { toast("Could not upload song: " + error.message); return; }
+    const { data } = sb.storage.from("media").getPublicUrl(path);
+    const name = file.name.replace(/\.[^.]+$/, "");
+    startMusic(data.publicUrl, name, true, 0, Date.now() + 800);
+    broadcastMusic({ action: "play", url: data.publicUrl, name, position: 0, startAt: Date.now() + 800 });
+    toast("🎵 Playing for both of you");
+  };
+  input.click();
+}
+
 async function chatMenuAction2(action) {
   const otherId = state.activeChatId;
   const set = chatSettings();
   const person = profileById(otherId);
-  if (action === "contact") {
+  if (action === "music") { pickSongTogether(); }
+  else if (action === "contact") {
     showModal(`
       <div class="center">
         ${person && person.photo_url ? `<img src="${esc(person.photo_url)}" style="width:110px;height:110px;border-radius:50%;object-fit:cover">` : `<div class="avatar" style="width:110px;height:110px;font-size:44px;margin:0 auto">${esc(((person && person.name) || "?").charAt(0).toUpperCase())}</div>`}
@@ -2652,6 +2738,13 @@ let inboxChannel = null;
 function startInboxAlerts() {
   if (inboxChannel || !state.user) return;
   inboxChannel = sb.channel("inbox-" + state.user.id)
+    .on("broadcast", { event: "music" }, (payload) => {
+      const m = payload.payload;
+      if (!m || m.from !== state.activeChatId) return;
+      if (m.action === "play") startMusic(m.url, m.name, false, m.position || 0, m.startAt);
+      else if (m.action === "pause" && state.musicAudio) { state.musicAudio.pause(); updateMusicBar(); }
+      else if (m.action === "stop") stopMusic(false);
+    })
     .on("postgres_changes",
       { event: "INSERT", schema: "public", table: "messages", filter: `receiver_id=eq.${state.user.id}` },
       (payload) => {
