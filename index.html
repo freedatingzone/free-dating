@@ -2570,14 +2570,16 @@ function updateAlertBtn() {
     btn.textContent = "🔔 Alerts are not supported on this browser";
     btn.disabled = true;
   } else if (Notification.permission === "granted" && !chatSettings().pushAlertsOff) {
-    btn.textContent = "🔔 Message alerts are ON — tap to turn off";
+    btn.textContent = state.pushReady
+      ? "🔔 Message alerts are ON — tap to turn off"
+      : "🔔 Tap to finish turning on message alerts";
   } else if (Notification.permission === "denied") {
     btn.textContent = "🔕 Alerts are blocked in browser settings";
   }
 }
 $("alertBtn").onclick = async () => {
   const set = chatSettings();
-  if (!set.pushAlertsOff && "Notification" in window && Notification.permission === "granted") {
+  if (!set.pushAlertsOff && state.pushReady && "Notification" in window && Notification.permission === "granted") {
     /* Already on: this tap turns alerts OFF */
     set.pushAlertsOff = true;
     saveChatSettings(set);
@@ -2650,8 +2652,10 @@ async function setupPushAlerts() {
     await sb.from("push_subscriptions").upsert(
       { user_id: state.user.id, endpoint: json.endpoint, subscription: json },
       { onConflict: "endpoint" });
+    state.pushReady = true;
     return true;
   } catch (err) {
+    state.pushReady = false;
     state.pushError = err && err.message ? err.message : String(err);
     return false;
   }
@@ -2873,7 +2877,9 @@ async function enterApp() {
   updateAlertBtn();
   startInboxAlerts();
   $("adminNavBtn").classList.toggle("hidden", !isAdmin());
-  if ("Notification" in window && Notification.permission === "granted") setupPushAlerts();
+  if ("Notification" in window && Notification.permission === "granted") {
+    setupPushAlerts().then(updateAlertBtn);
+  }
   if ("Notification" in window && Notification.permission === "default" &&
       !chatSettings().pushAlertsOff && !localStorage.getItem("ds_alert_asked")) {
     localStorage.setItem("ds_alert_asked", "1");
