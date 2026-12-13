@@ -1325,7 +1325,9 @@ async function openProfileView(id) {
   showModal(`
     <div style="text-align:center">
       ${p.photo_url ? `<img src="${esc(p.photo_url)}" alt="" style="width:140px;height:140px;border-radius:50%;object-fit:cover">` : `<div style="font-size:80px">🙂</div>`}
-      <h3 style="margin:10px 0 2px">${esc(p.name)}${p.age ? ", " + p.age : ""}</h3>
+      <h3 style="margin:10px 0 2px">${esc(p.name)}</h3>
+      ${p.age ? `<p style="margin:2px 0"><b>Age:</b> ${p.age}</p>` : ""}
+      ${p.gender ? `<p style="margin:2px 0"><b>Gender:</b> ${esc(p.gender)}</p>` : ""}
       <p class="muted" style="margin:0">${esc(p.city || "Somewhere nice")}${p.last_seen_at && isOnline(p.last_seen_at) ? " · 🟢 Online now" : p.last_seen_at ? " · last seen " + timeAgo(p.last_seen_at) : ""}${distanceText(p) ? " · " + distanceText(p) : ""}</p>
     </div>
     ${p.bio ? `<h4>About</h4><p>${esc(p.bio)}</p>` : `<p class="muted">No bio written yet.</p>`}
