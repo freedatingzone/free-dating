@@ -1766,11 +1766,12 @@ function stopChatRealtime() {
 
 
 /* WhatsApp behaviour: green mic button becomes green send arrow while typing */
-$("chatText").addEventListener("input", () => {
+function syncChatButtons() {
   const hasText = $("chatText").value.trim().length > 0;
   $("voiceBtn").classList.toggle("hidden", hasText);
   $("sendBtn").classList.toggle("hidden", !hasText);
-});
+}
+$("chatText").addEventListener("input", syncChatButtons);
 
 $("chatForm").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -1787,12 +1788,14 @@ $("chatForm").addEventListener("submit", async (e) => {
     }
   }
   $("chatText").value = "";
+  syncChatButtons();
   const { error } = await sb.from("messages").insert({
     sender_id: state.user.id, receiver_id: state.activeChatId, body,
   });
   if (error) {
     toast("Message not sent. You may have used your 4 direct messages — follow each other to continue.");
     $("chatText").value = body;
+    syncChatButtons();
     return;
   }
   await loadMessages();
