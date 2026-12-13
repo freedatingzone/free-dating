@@ -619,8 +619,8 @@ async function saveProfile({ name, dob, city, bio, photoFile, isSetup }) {
     photoUrl = await uploadMedia(photoFile);
   }
 
-  const row = { id: state.user.id, name, city: city || null, bio: bio || null, photo_url: photoUrl };
-  if (isSetup) row.age = age;
+  const row = { id: state.user.id, name, city: city || null, bio: bio || null, photo_url: photoUrl,
+    age: isSetup ? age : (state.myProfile ? state.myProfile.age : age) };
 
   const { data, error } = await sb.from("profiles").upsert(row).select().single();
   if (error) throw error;
@@ -709,12 +709,30 @@ function pickProfilePhoto(inputId, previewId, stateKey) {
   if (!f) return;
   const problem = checkFile(f, "photo");
   if (problem) { toast(problem); input.value = ""; return; }
-  openPhotoCropper(f, (cropped) => {
+  openPhotoCropper(f, async (cropped) => {
     state[stateKey] = cropped;
     const prev = $(previewId);
     prev.src = URL.createObjectURL(cropped);
     prev.classList.remove("hidden");
-    toast("Photo cropped ✅ Now save your profile.");
+    if (state.myProfile) {
+      /* Save right away so refresh never brings the old photo back. */
+      try {
+        toast("Saving your photo... 📷");
+        const photoUrl = await uploadMedia(cropped);
+        const { data, error } = await sb.from("profiles")
+          .update({ photo_url: photoUrl }).eq("id", state.user.id).select().single();
+        if (error) throw error;
+        state.myProfile = data;
+        state[stateKey] = null;
+        prev.src = data.photo_url;
+        toast("Profile photo saved ✅");
+        renderAll();
+      } catch (err) {
+        toast(err.message || "Photo could not be saved. Please tap Save changes.");
+      }
+    } else {
+      toast("Photo cropped ✅ Now save your profile.");
+    }
   }, () => { input.value = ""; });
 }
 
@@ -849,7 +867,7 @@ function fillEditForm() {
   $("editName").value = state.myProfile.name || "";
   $("editCity").value = state.myProfile.city || "";
   $("editBio").value = state.myProfile.bio || "";
-  if (state.myProfile.photo_url) {
+  if (state.myProfile.photo_url && !state.croppedEditPhoto) {
     $("editPhotoPreview").src = state.myProfile.photo_url;
     $("editPhotoPreview").classList.remove("hidden");
   }
