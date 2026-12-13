@@ -117,9 +117,9 @@
 
   /* ---------- Chat ---------- */
   .chat-panel{background:#efeae2;border:1px solid var(--border);border-radius:var(--radius);margin-top:14px;display:flex;flex-direction:column;height:68vh;min-height:460px;overflow:hidden}
-  .chat-head{padding:10px 14px;background:#f0f2f5;display:flex;align-items:center;gap:10px}
+  .chat-head{flex:0 0 auto;padding:10px 14px;background:#f0f2f5;display:flex;align-items:center;gap:10px}
   .chat-head .avatar{width:42px;height:42px;font-size:18px}
-  .messages{flex:1;overflow-y:auto;padding:14px 12px;display:flex;flex-direction:column;gap:6px;background-color:#efeae2;background-image:radial-gradient(rgba(0,0,0,.045) 1px,transparent 1px);background-size:22px 22px}
+  .messages{flex:1;min-height:0;overflow-y:auto;padding:14px 12px;display:flex;flex-direction:column;gap:6px;background-color:#efeae2;background-image:radial-gradient(rgba(0,0,0,.045) 1px,transparent 1px);background-size:22px 22px}
   .bubble{max-width:78%;padding:7px 10px 5px;border-radius:9px;font-size:15px;line-height:1.35;color:#111b21;word-break:break-word;white-space:pre-wrap;box-shadow:0 1px 1px rgba(11,20,26,.13)}
   .bubble.me{align-self:flex-end;background:#d9fdd3;border-top-right-radius:0}
   .bubble.them{align-self:flex-start;background:#fff;border-top-left-radius:0}
@@ -127,7 +127,7 @@
   .bubble .ticks{color:#8696a0;font-size:11px;letter-spacing:-3px;margin-left:5px}
   .bubble .ticks.seen{color:#53bdeb}
   .online-dot{color:#00a884;font-weight:700}
-  .chat-input{display:flex;align-items:flex-end;gap:7px;padding:8px;background:transparent}
+  .chat-input{flex:0 0 auto;display:flex;align-items:flex-end;gap:7px;padding:8px;background:transparent}
   .chat-pill{flex:1;display:flex;align-items:center;gap:2px;background:#fff;border-radius:26px;padding:3px 8px 3px 4px;box-shadow:0 1px 2px rgba(11,20,26,.16);min-height:50px}
   .chat-pill input{flex:1;border:0!important;outline:0!important;background:transparent!important;padding:10px 6px!important;font-size:16px;min-width:0;box-shadow:none!important}
   .chat-pill .pill-btn{background:none;border:0;padding:7px;cursor:pointer;color:#54656f;display:flex;align-items:center;border-radius:50%}
@@ -1674,6 +1674,9 @@ async function openChat(otherId) {
 
 function closeChat() {
   state.activeChatId = null;
+  state.typingUntil = 0;
+  const panel = $("chatPanel");
+  if (panel) { panel.style.height = ""; panel.style.top = ""; }
   document.body.classList.remove("chat-open");
   state.bannerShownFor = null;
   $("chatPanel").classList.add("hidden");
@@ -1757,7 +1760,9 @@ function updateOnlineMeta() {
   if (!meta || !state.activeChatId) return;
   const p = profileById(state.activeChatId);
   const base = p ? [p.age ? p.age + " years" : "", p.city || ""].filter(Boolean).join(" · ") : "";
-  if (isOnline(state.otherLastSeen)) {
+  if (state.typingUntil && Date.now() < state.typingUntil) {
+    meta.innerHTML = '<span class="online-dot">typing…</span>';
+  } else if (isOnline(state.otherLastSeen)) {
     meta.innerHTML = '<span class="online-dot">online</span>';
   } else if (state.otherLastSeen) {
     const d = new Date(state.otherLastSeen);
@@ -1836,7 +1841,16 @@ async function loadMessages() {
 function startChatRealtime(otherId) {
   stopChatRealtime();
   /* Live updates when available... */
-  state.chatChannel = sb.channel("chat-" + otherId)
+  const pairKey = [state.user.id, otherId].sort().join("-");
+  state.chatChannel = sb.channel("chat-" + pairKey, { config: { broadcast: { self: false } } })
+    .on("broadcast", { event: "typing" }, (payload) => {
+      if (payload.payload && payload.payload.from === state.activeChatId) {
+        state.typingUntil = Date.now() + 3500;
+        updateOnlineMeta();
+        clearTimeout(state.typingTimer);
+        state.typingTimer = setTimeout(updateOnlineMeta, 3600);
+      }
+    })
     .on("postgres_changes",
       { event: "INSERT", schema: "public", table: "messages", filter: `receiver_id=eq.${state.user.id}` },
       (payload) => { if (payload.new.sender_id === state.activeChatId) loadMessages(); })
@@ -1856,7 +1870,34 @@ function syncChatButtons() {
   $("voiceBtn").classList.toggle("hidden", hasText);
   $("sendBtn").classList.toggle("hidden", !hasText);
 }
-$("chatText").addEventListener("input", syncChatButtons);
+$("chatText").addEventListener("input", () => {
+  syncChatButtons();
+  const now = Date.now();
+  if (state.chatChannel && state.activeChatId && now - (state.lastTypingSent || 0) > 2000) {
+    state.lastTypingSent = now;
+    state.chatChannel.send({
+      type: "broadcast", event: "typing", payload: { from: state.user.id },
+    });
+  }
+});
+
+/* Keep the chat header visible above the keyboard, like WhatsApp */
+function fitChatToKeyboard() {
+  const panel = $("chatPanel");
+  if (!panel || !document.body.classList.contains("chat-open")) return;
+  const vv = window.visualViewport;
+  if (vv) {
+    panel.style.height = vv.height + "px";
+    panel.style.top = vv.offsetTop + "px";
+  }
+  const box = $("messagesBox");
+  if (box) box.scrollTop = box.scrollHeight;
+}
+if (window.visualViewport) {
+  window.visualViewport.addEventListener("resize", fitChatToKeyboard);
+  window.visualViewport.addEventListener("scroll", fitChatToKeyboard);
+}
+$("chatText").addEventListener("focus", () => setTimeout(fitChatToKeyboard, 300));
 
 $("chatForm").addEventListener("submit", async (e) => {
   e.preventDefault();
