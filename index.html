@@ -334,6 +334,7 @@
         <div class="file-preview hidden" id="postPreview"></div>
         <div class="post-actions">
           <button class="btn-soft" id="addPhotoBtn">📷 Photo</button>
+          <label style="display:flex;align-items:center;gap:6px;font-size:14px"><input type="checkbox" id="postPrivate" style="width:auto"> 🔒 Private</label>
           <button class="btn-primary" id="publishBtn" style="margin-left:auto">Post</button>
         </div>
         <input type="file" id="postPhotoInput" accept="image/*" class="hidden">
@@ -1126,7 +1127,7 @@ $("publishBtn").onclick = async () => {
     }
     const { error } = await sb.from("posts").insert({
       user_id: state.user.id, caption: caption || null,
-      media_url: mediaUrl, media_type: mediaType,
+      media_url: mediaUrl, media_type: mediaType, is_private: $("postPrivate").checked,
     });
     if (error) throw error;
     $("postCaption").value = "";
@@ -1191,6 +1192,7 @@ function renderFeed() {
       <div class="post-foot">
         <button class="icon-btn ${liked ? "liked" : ""}" data-action="like" data-id="${post.id}">${liked ? "❤️" : "🤍"} ${likeCount}</button>
         <button class="icon-btn" data-action="toggle-comments" data-id="${post.id}">💬 ${commentCount} comments</button>
+        ${mine ? `<button class="icon-btn" data-action="toggle-private" data-id="${post.id}" data-private="${post.is_private ? "1" : "0"}">${post.is_private ? "🌍 Make public" : "🔒 Make private"}</button>` : ""}
         ${(mine || (state.myProfile && state.myProfile.is_admin)) ? `<button class="icon-btn" data-action="delete-post" data-id="${post.id}">${TRASH_ICON} Delete</button>` : ""}
       </div>
       ${mine ? "" : `<div class="small-actions"><button data-action="view-profile" data-id="${post.user_id}">👀 View profile</button></div>`}
@@ -1688,6 +1690,12 @@ document.addEventListener("click", async (e) => {
       if (error) throw error;
       await refresh();
       await toggleComments(id);
+    }
+    else if (action === "toggle-private") {
+      const { error } = await sb.from("posts").update({ is_private: btn.dataset.private !== "1" }).eq("id", id);
+      if (error) throw error;
+      toast(btn.dataset.private === "1" ? "Post is public now 🌍" : "Post is private now 🔒 Only you can see it.");
+      await refresh();
     }
     else if (action === "delete-post") {
       const ok = await confirmModal("Delete this post?", "This cannot be undone.", "Yes, delete");
