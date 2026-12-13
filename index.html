@@ -372,9 +372,9 @@
       <div id="chatPanel" class="chat-panel hidden">
         <div class="chat-head">
           <button class="icon-btn" id="chatBackBtn">←</button>
-          <div class="avatar" id="chatAvatar">?</div>
+          <div class="avatar" id="chatAvatar" style="cursor:pointer">?</div>
           <div>
-            <div class="person-name" id="chatName">Chat</div>
+            <div class="person-name" id="chatName" style="cursor:pointer">Chat</div>
             <div class="person-meta" id="chatMeta"></div>
           </div>
           <button class="chat-menu-btn" id="chatMenuBtn" title="Chat settings">⋮</button>
@@ -1843,6 +1843,8 @@ function closeChat() {
   $("chatList").classList.remove("hidden");
   stopChatRealtime();
 }
+$("chatAvatar").onclick = () => { if (state.activeChatId) viewProfile(state.activeChatId); };
+$("chatName").onclick = () => { if (state.activeChatId) viewProfile(state.activeChatId); };
 $("chatBackBtn").onclick = () => {
   deleteChatOnExitNow();
   closeChat();
