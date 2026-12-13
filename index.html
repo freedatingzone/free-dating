@@ -1002,7 +1002,7 @@ async function loadData() {
   if (requestsRes.error) throw requestsRes.error;
 
   state.blockedIds = new Set((blocksRes.data || []).map((b) => b.blocked_id));
-  state.profiles = (profilesRes.data || []).filter((p) => !state.blockedIds.has(p.id));
+  state.profiles = profilesRes.data || [];
   state.posts = (postsRes.data || []).filter((p) => !state.blockedIds.has(p.user_id));
   state.requests = requestsRes.data || [];
   state.myLikes = new Set((likesRes.data || []).map((l) => l.post_id));
@@ -1342,8 +1342,8 @@ async function openProfileView(id) {
 
 function renderDiscover() {
   const q = ($("discoverSearch").value || "").trim().toLowerCase();
-  let people = state.profiles.filter((p) =>
-    !q || (p.name || "").toLowerCase().includes(q) || (p.city || "").toLowerCase().includes(q));
+  let people = state.profiles.filter((p) => !state.blockedIds.has(p.id) &&
+    (!q || (p.name || "").toLowerCase().includes(q) || (p.city || "").toLowerCase().includes(q)));
   if (state.discoverFilter === "online") {
     people = people.filter((p) => p.last_seen_at && isOnline(p.last_seen_at));
   } else if (state.discoverFilter === "nearby") {
@@ -1812,7 +1812,7 @@ function renderChatList() {
     <div class="chat-row ${unread ? "has-unread" : ""}" data-action="open-chat" data-id="${p.id}">
       ${avatarHtml(p)}
       <div class="grow">
-        <div class="person-name">${esc(p.name)}${p.age ? ", " + p.age : ""}${favs.includes(p.id) ? " ⭐" : ""}${(set.mutedChats || []).includes(p.id) ? " 🔕" : ""}</div>
+        <div class="person-name">${esc(p.name)}${p.age ? ", " + p.age : ""}${favs.includes(p.id) ? " ⭐" : ""}${(set.mutedChats || []).includes(p.id) ? " 🔕" : ""}${state.blockedIds && state.blockedIds.has(p.id) ? ' <span style="color:#c62828;font-size:13px">🚫 Blocked</span>' : ""}</div>
         <div class="person-meta last-msg">${last ? esc(last.body || "") : esc(p.city || "Tap to chat")}</div>
       </div>
       <div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px">
@@ -2654,7 +2654,8 @@ async function chatMenuAction2(action) {
       await sb.from("requests").delete()
         .or(`and(from_user.eq.${state.user.id},to_user.eq.${otherId}),and(from_user.eq.${otherId},to_user.eq.${state.user.id})`);
       toast("Blocked 🚫");
-      closeChat();
+      if (!state.blockedIds) state.blockedIds = new Set();
+      state.blockedIds.add(otherId);
       await refresh();
     }
   }
