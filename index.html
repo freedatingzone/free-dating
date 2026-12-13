@@ -547,13 +547,23 @@ $("signupForm").addEventListener("submit", async (e) => {
   const btn = $("signupSubmit");
   btn.disabled = true; btn.textContent = "Creating account...";
   try {
-    const { data, error } = await sb.auth.signUp({
+    let { data, error } = await sb.auth.signUp({
       email, password,
       options: {
         emailRedirectTo: window.location.origin + window.location.pathname,
         data: { name, dob, city },
       },
     });
+    if (error && /failed to fetch|network|load failed/i.test(error.message || "")) {
+      await new Promise((r) => setTimeout(r, 1500));
+      ({ data, error } = await sb.auth.signUp({
+        email, password,
+        options: {
+          emailRedirectTo: window.location.origin + window.location.pathname,
+          data: { name, dob, city },
+        },
+      }));
+    }
     if (error) throw error;
     if (data.session) {
       /* Email confirmation off: logged in straight away */
@@ -579,7 +589,11 @@ $("loginForm").addEventListener("submit", async (e) => {
   const btn = $("loginSubmit");
   btn.disabled = true; btn.textContent = "Logging in...";
   try {
-    const { error } = await sb.auth.signInWithPassword({ email, password });
+    let { error } = await sb.auth.signInWithPassword({ email, password });
+    if (error && /failed to fetch|network|load failed/i.test(error.message || "")) {
+      await new Promise((r) => setTimeout(r, 1500));
+      ({ error } = await sb.auth.signInWithPassword({ email, password }));
+    }
     if (error) throw error;
     $("authNotice").classList.add("hidden");
   } catch (err) {
@@ -606,6 +620,7 @@ function friendlyAuthError(err) {
   if (/already registered|already exists/i.test(m)) return "This email already has an account. Please log in instead.";
   if (/password/i.test(m) && /short|least/i.test(m)) return "Password is too short. Use at least 8 characters.";
   if (/rate limit|too many/i.test(m)) return "Too many tries. Please wait a few minutes and try again.";
+  if (/failed to fetch|network|load failed/i.test(m)) return "Internet problem 📶 Please check your connection, refresh the page, and try again.";
   return m;
 }
 
