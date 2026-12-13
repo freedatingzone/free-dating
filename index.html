@@ -1330,7 +1330,7 @@ function renderDiscover() {
       <div class="person-head" data-action="view-profile" data-id="${p.id}" style="cursor:pointer" title="View profile">
         ${avatarHtml(p)}
         <div>
-          <div class="person-name">${esc(p.name)}${p.age ? ", " + p.age : ""}</div>
+          <div class="person-name">${esc(p.name)}</div>
           <div class="person-meta">${esc(p.city || "Somewhere nice")}${p.last_seen_at && isOnline(p.last_seen_at) ? " · 🟢 Online now" : ""}${distanceText(p) ? " · " + distanceText(p) : ""}</div>
         </div>
       </div>
