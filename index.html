@@ -2596,7 +2596,7 @@ $("alertBtn").onclick = async () => {
     const ok = await setupPushAlerts();
     toast(ok
       ? "Alerts ON 🔔 Only a ring will come — no message will show."
-      : "Alerts ON for this tab 🔔");
+      : "Ring ON while website is open 🔔 (closed-app ring could not set up on this browser — try Chrome)");
   }
   updateAlertBtn();
 };
@@ -2652,6 +2652,7 @@ async function setupPushAlerts() {
       { onConflict: "endpoint" });
     return true;
   } catch (err) {
+    state.pushError = err && err.message ? err.message : String(err);
     return false;
   }
 }
@@ -2874,8 +2875,7 @@ async function enterApp() {
   $("adminNavBtn").classList.toggle("hidden", !isAdmin());
   if ("Notification" in window && Notification.permission === "granted") setupPushAlerts();
   if ("Notification" in window && Notification.permission === "default" &&
-      !chatSettings().pushAlertsOff && !sessionStorage.getItem("ds_alert_asked")) {
-    sessionStorage.setItem("ds_alert_asked", "1");
+      !chatSettings().pushAlertsOff) {
     setTimeout(() => {
       showModal(`
         <h3>🔔 Message alerts</h3>
