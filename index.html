@@ -303,7 +303,7 @@
     <!-- CHAT -->
     <div id="tab-chat" class="tab-page hidden">
       <h2 class="section-title">Chat 💬</h2>
-      <p class="section-sub">You can send 4 direct messages to anyone. Follow each other to chat without limit.</p>
+      <p class="section-sub">You can send 4 direct messages to anyone. Follow each other to chat without limit. Messages delete automatically after 3 days.</p>
       <button class="btn-main invite-open" style="margin:0 0 14px">💌 Invite friends to DatingSpark</button>
       <div id="chatList"></div>
       <div id="chatPanel" class="chat-panel hidden">
@@ -853,7 +853,7 @@ $("deleteDataBtn").onclick = async () => {
    ============================================================ */
 async function loadData() {
   const me = state.user.id;
-  const [profilesRes, postsRes, requestsRes, blocksRes, likesRes, ppRes, myPpRes, msgRes] = await Promise.all([
+  const [profilesRes, postsRes, requestsRes, blocksRes, likesRes, ppRes, myPpRes, msgRes, convRes] = await Promise.all([
     sb.from("profiles").select("*").neq("id", me).order("created_at", { ascending: false }).limit(200),
     sb.from("posts")
       .select("*, author:profiles!posts_user_id_fkey(id,name,age,city,photo_url), post_likes(count), comments(count)")
@@ -871,6 +871,7 @@ async function loadData() {
     sb.from("messages").select("sender_id, receiver_id")
       .or(`sender_id.eq.${me},receiver_id.eq.${me}`)
       .order("created_at", { ascending: false }).limit(500),
+    sb.from("conversations").select("other_id").eq("user_id", me),
   ]);
   if (profilesRes.error) throw profilesRes.error;
   if (postsRes.error) throw postsRes.error;
@@ -883,12 +884,44 @@ async function loadData() {
   state.myLikes = new Set((likesRes.data || []).map((l) => l.post_id));
   state.privateRequests = ppRes.data || [];
   state.myPrivatePhotos = myPpRes.data || [];
-  state.directPartners = new Set((msgRes.data || []).map(
-    (m) => m.sender_id === me ? m.receiver_id : m.sender_id));
+  state.directPartners = new Set([
+    ...(msgRes.data || []).map((m) => m.sender_id === me ? m.receiver_id : m.sender_id),
+    ...((convRes && convRes.data) || []).map((c) => c.other_id),
+  ]);
+}
+
+
+/* ---------- Auto-delete: chat messages older than 3 days ----------
+   Keeps storage free. The name list stays (conversations table),
+   so people can start chatting again any time. */
+async function cleanupOldChats() {
+  if (!state.user || state.cleanupDone) return;
+  state.cleanupDone = true;
+  try {
+    const cutoff = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString();
+    const { data: old } = await sb.from("messages")
+      .select("id, media_url, media_path, view_once")
+      .eq("sender_id", state.user.id)
+      .lt("created_at", cutoff)
+      .limit(200);
+    if (!old || !old.length) return;
+    const mediaPaths = [], oncePaths = [];
+    for (const m of old) {
+      if (m.view_once && m.media_path) oncePaths.push(m.media_path);
+      else if (m.media_url && m.media_url.includes("/media/")) {
+        mediaPaths.push(decodeURIComponent(m.media_url.split("/media/")[1]));
+      }
+    }
+    if (mediaPaths.length) await sb.storage.from("media").remove(mediaPaths);
+    if (oncePaths.length) await sb.storage.from("once").remove(oncePaths);
+    await sb.from("messages").delete()
+      .eq("sender_id", state.user.id).lt("created_at", cutoff);
+  } catch (err) { /* cleanup is best-effort, never block the app */ }
 }
 
 async function refresh() {
   heartbeat();
+  cleanupOldChats();
   try { await loadData(); renderAll(); }
   catch (err) { toast(err.message || "Could not load. Check your internet."); }
 }
