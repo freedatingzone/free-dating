@@ -1845,6 +1845,7 @@ document.querySelectorAll("nav.bottom button").forEach((b) => {
 });
 
 async function openChat(otherId) {
+  try { sessionStorage.setItem("ds_chat", otherId); } catch (e) {}
   /* Direct messages are open: 4 messages before following each other. */
   const p = profileById(otherId);
   switchTab("chat");
@@ -1865,6 +1866,7 @@ async function openChat(otherId) {
 }
 
 function closeChat() {
+  try { sessionStorage.removeItem("ds_chat"); } catch (e) {}
   state.activeChatId = null;
   state.typingUntil = 0;
   const panel = $("chatPanel");
@@ -1875,8 +1877,8 @@ function closeChat() {
   $("chatList").classList.remove("hidden");
   stopChatRealtime();
 }
-$("chatAvatar").onclick = () => { if (state.activeChatId) viewProfile(state.activeChatId); };
-$("chatName").onclick = () => { if (state.activeChatId) viewProfile(state.activeChatId); };
+$("chatAvatar").onclick = () => { if (state.activeChatId) openProfileView(state.activeChatId); };
+$("chatName").onclick = () => { if (state.activeChatId) openProfileView(state.activeChatId); };
 $("chatBackBtn").onclick = () => {
   deleteChatOnExitNow();
   closeChat();
@@ -2506,6 +2508,7 @@ $("chatMenuBtn").onclick = (e) => {
     <button data-menu="exit">${set.deleteOnExit ? "✅" : "⬜"} Delete chat when I go back</button>
     <button data-menu="shot">${set.screenshotAlert === false ? "⬜" : "✅"} Screenshot alert</button>
     <button data-menu="music">🎵 Listen to a song together</button>
+    <button data-menu="block">${state.blockedIds && state.blockedIds.has(otherId) ? "✅ Unblock" : "🚫 Block"}</button>
     <button data-menu="clear">🧹 Clear this chat</button>
     <div class="menu-note">Screenshot alert works where the phone/browser allows it. Some phones do not tell websites about screenshots.</div>`;
   menu.classList.toggle("hidden");
@@ -2634,7 +2637,28 @@ async function chatMenuAction2(action) {
   const otherId = state.activeChatId;
   const set = chatSettings();
   const person = profileById(otherId);
-  if (action === "music") { pickSongTogether(); }
+  if (action === "block") {
+    if (state.blockedIds && state.blockedIds.has(otherId)) {
+      const { error } = await sb.from("blocks").delete()
+        .eq("blocker_id", state.user.id).eq("blocked_id", otherId);
+      if (error) { toast(error.message); return; }
+      state.blockedIds.delete(otherId);
+      toast("Unblocked ✅");
+      await refresh();
+    } else {
+      const ok = await confirmModal("Block this person?",
+        "They will not be able to message you, and you will not see each other.", "Yes, block");
+      if (!ok) return;
+      const { error } = await sb.from("blocks").insert({ blocker_id: state.user.id, blocked_id: otherId });
+      if (error) { toast(error.message); return; }
+      await sb.from("requests").delete()
+        .or(`and(from_user.eq.${state.user.id},to_user.eq.${otherId}),and(from_user.eq.${otherId},to_user.eq.${state.user.id})`);
+      toast("Blocked 🚫");
+      closeChat();
+      await refresh();
+    }
+  }
+  else if (action === "music") { pickSongTogether(); }
   else if (action === "contact") {
     showModal(`
       <div class="center">
@@ -3303,7 +3327,10 @@ async function enterApp() {
     }, 1200);
   }
   showOnly("appView");
-  switchTab(sessionStorage.getItem("ds_tab") || "home");
+  const savedChat = sessionStorage.getItem("ds_chat");
+  const savedTab = sessionStorage.getItem("ds_tab") || "home";
+  switchTab(savedTab);
+  if (savedChat && savedTab === "chat") openChat(savedChat);
   await refresh();
 }
 
