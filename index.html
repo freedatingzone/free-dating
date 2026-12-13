@@ -145,6 +145,8 @@
   .chat-row .avatar{width:50px;height:50px;font-size:20px;flex:0 0 auto}
   .chat-row .grow{flex:1;min-width:0}
   .chat-row .person-name{font-size:16.5px;font-weight:600;color:#111b21}
+  .chat-del-btn{background:none;border:0;font-size:19px;color:#8696a0;cursor:pointer;padding:10px 8px;border-radius:50%;flex:0 0 auto}
+  .chat-del-btn:active{background:#f0f2f5}
   .chat-row .person-meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#667781;font-size:13.5px}
 
   /* ---------- Bottom nav ---------- */
@@ -1390,6 +1392,24 @@ document.addEventListener("click", async (e) => {
       if (ok) { await deleteRequest(id, "Connection removed."); if (state.activeChatId === id) closeChat(); await refresh(); }
     }
     else if (action === "open-chat") { openChat(id); }
+    else if (action === "delete-chat-name") {
+      const person = profileById(id);
+      const ok = await confirmModal("Delete this chat?",
+        "The name" + (person ? " (" + person.name + ")" : "") + " and this chat will be deleted from your list. You can find them again in Discover.",
+        "Yes, delete");
+      if (ok) {
+        await deleteWholeChat(id);
+        await sb.from("conversations").delete()
+          .eq("user_id", state.user.id).eq("other_id", id);
+        if (relationshipWith(id).kind === "matched") {
+          const rel = relationshipWith(id);
+          if (rel.request) await sb.from("requests").delete().eq("id", rel.request.id);
+        }
+        state.directPartners.delete(id);
+        toast("Chat deleted 🗑️");
+        await refresh();
+      }
+    }
     else if (action === "pp-request") {
       const rel = privateRelWith(id);
       if (rel.kind === "declined" && rel.request)
@@ -1493,6 +1513,7 @@ function renderChatList() {
         <div class="person-name">${esc(p.name)}${p.age ? ", " + p.age : ""}${favs.includes(p.id) ? " ⭐" : ""}${(set.mutedChats || []).includes(p.id) ? " 🔕" : ""}</div>
         <div class="person-meta">${esc(p.city || "Tap to chat")}</div>
       </div>
+      <button class="chat-del-btn" data-action="delete-chat-name" data-id="${p.id}" title="Delete this chat">🗑️</button>
     </div>`).join("")
   : `<div class="empty"><span class="big">💬</span><h3>No chats yet</h3>
        <p>Go to Discover and tap Chat — you can send 4 direct messages to anyone.</p></div>`;
