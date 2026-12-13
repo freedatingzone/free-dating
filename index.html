@@ -1205,7 +1205,7 @@ async function toggleComments(postId) {
   box.classList.remove("hidden");
   box.innerHTML = `<p class="muted">Loading comments...</p>`;
   const { data, error } = await sb.from("comments")
-    .select("*, author:profiles!comments_user_id_fkey(name)")
+    .select("*, author:profiles!comments_user_id_fkey(id,name)")
     .eq("post_id", postId).order("created_at", { ascending: true }).limit(100);
   if (error) { box.innerHTML = `<p class="muted">Could not load comments.</p>`; return; }
   const byId = {};
@@ -1213,7 +1213,7 @@ async function toggleComments(postId) {
   const list = (data || []).map((c) => {
     const parent = c.parent_id && byId[c.parent_id];
     const indent = parent ? "margin-left:26px;border-left:3px solid #f5c6da;padding-left:10px;" : "";
-    return `<div class="comment" style="${indent}"><b>${esc((c.author && c.author.name) || "Someone")}:</b> ${parent ? `<span class="muted">↩ ${esc((parent.author && parent.author.name) || "")}</span> ` : ""}${esc(c.body)}
+    return `<div class="comment" style="${indent}"><b data-action="view-profile" data-id="${c.user_id}" style="cursor:pointer;text-decoration:underline">${esc((c.author && c.author.name) || "Someone")}:</b> ${parent ? `<span class="muted">↩ ${esc((parent.author && parent.author.name) || "")}</span> ` : ""}${esc(c.body)}
       <button data-action="reply-comment" data-id="${postId}" data-comment="${c.id}" data-name="${esc((c.author && c.author.name) || "Someone")}" style="background:none;border:0;color:var(--pink-dark);font-size:12.5px;font-weight:700;cursor:pointer;padding:2px 6px">Reply</button></div>`;
   }).join("");
   box.innerHTML = (list || `<p class="muted">No comments yet. Say something nice 🙂</p>`) +
