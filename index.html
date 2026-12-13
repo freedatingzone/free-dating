@@ -128,6 +128,15 @@
   body.chat-open #tab-chat .invite-open{display:none!important}
   body.chat-open .chat-panel{position:fixed;inset:0;height:100dvh;min-height:0;margin:0;border:0;border-radius:0;z-index:80}
   body.chat-open main{padding:0}
+  .chat-head{position:relative}
+  .chat-menu-btn{margin-left:auto;background:none;border:0;font-size:24px;line-height:1;color:#54656f;cursor:pointer;padding:6px 10px;border-radius:50%}
+  .chat-menu{position:absolute;top:52px;right:10px;background:#fff;border-radius:12px;box-shadow:0 4px 18px rgba(11,20,26,.28);z-index:90;min-width:240px;padding:6px 0;overflow:hidden}
+  .chat-menu button{display:block;width:100%;text-align:left;background:none;border:0;padding:13px 18px;font-size:15px;color:#111b21;cursor:pointer}
+  .chat-menu button:active{background:#f0f2f5}
+  .chat-menu .menu-note{padding:8px 18px;font-size:12.5px;color:#667781;border-top:1px solid #f0f2f5}
+  .lock-gate{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:#efeae2}
+  .lock-gate .big{font-size:52px}
+  .lock-gate input{max-width:220px;text-align:center;font-size:22px;letter-spacing:8px}
   .chat-row{display:flex;align-items:center;gap:13px;padding:11px 6px;border-bottom:1px solid #f0f2f5;cursor:pointer;background:#fff}
   .chat-row:active{background:#f5f6f6}
   .chat-row .avatar{width:50px;height:50px;font-size:20px;flex:0 0 auto}
@@ -314,6 +323,15 @@
             <div class="person-name" id="chatName">Chat</div>
             <div class="person-meta" id="chatMeta"></div>
           </div>
+          <button class="chat-menu-btn" id="chatMenuBtn" title="Chat settings">⋮</button>
+          <div class="chat-menu hidden" id="chatMenu"></div>
+        </div>
+        <div class="lock-gate hidden" id="lockGate">
+          <span class="big">🔒</span>
+          <h3>This chat is locked</h3>
+          <p class="muted">Enter your PIN to open this chat.</p>
+          <input id="lockPinInput" type="password" inputmode="numeric" maxlength="8" placeholder="PIN">
+          <button class="btn-primary" id="lockOpenBtn">Open chat</button>
         </div>
         <div id="chatBanner" class="chat-banner hidden"></div>
         <div class="messages" id="messagesBox"></div>
@@ -896,7 +914,8 @@ async function cleanupOldChats() {
   if (!state.user || state.cleanupDone) return;
   state.cleanupDone = true;
   try {
-    const cutoff = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString();
+    const days = chatSettings().autoDeleteDays || 3;
+    const cutoff = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
     const { data: old } = await sb.from("messages")
       .select("id, media_url, media_path, view_once")
       .eq("sender_id", state.user.id)
@@ -1496,6 +1515,9 @@ async function openChat(otherId) {
   $("chatName").textContent = (p && p.name) || "Chat";
   $("chatMeta").textContent = p && p.city ? p.city : "";
   $("chatAvatar").outerHTML = avatarHtml(p).replace('class="avatar', 'id="chatAvatar" class="avatar');
+  state.lastShotEventId = undefined;
+  const unlocked = await checkChatLock(otherId);
+  if (!unlocked) return;
   await loadMessages();
   startChatRealtime(otherId);
   $("chatText").focus();
@@ -1509,7 +1531,12 @@ function closeChat() {
   $("chatList").classList.remove("hidden");
   stopChatRealtime();
 }
-$("chatBackBtn").onclick = closeChat;
+$("chatBackBtn").onclick = async () => {
+  const otherId = state.activeChatId;
+  if (otherId && chatSettings().deleteOnExit) await deleteWholeChat(otherId);
+  closeChat();
+  refresh();
+};
 
 
 const DIRECT_MSG_LIMIT = 4;
@@ -1611,6 +1638,7 @@ async function loadMessages() {
     .select("last_seen_at").eq("id", otherId).maybeSingle();
   state.otherLastSeen = otherProfile ? otherProfile.last_seen_at : null;
   updateOnlineMeta();
+  checkScreenshotEvents(otherId);
   const { data, error } = await sb.from("messages").select("*")
     .or(`and(sender_id.eq.${me},receiver_id.eq.${otherId}),and(sender_id.eq.${otherId},receiver_id.eq.${me})`)
     .order("created_at", { ascending: true }).limit(300);
@@ -1918,6 +1946,180 @@ $("voiceBtn").onclick = async () => {
   recorder.start();
 };
 
+
+
+/* ---------- Chat settings menu (⋮ like WhatsApp) ---------- */
+function chatSettings() {
+  try { return JSON.parse(localStorage.getItem("ds_chat_settings") || "{}"); }
+  catch (e) { return {}; }
+}
+function saveChatSettings(v) { localStorage.setItem("ds_chat_settings", JSON.stringify(v)); }
+function lockedChats() {
+  try { return JSON.parse(localStorage.getItem("ds_locked_chats") || "{}"); }
+  catch (e) { return {}; }
+}
+async function pinHash(pin) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("ds:" + pin));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+$("chatMenuBtn").onclick = (e) => {
+  e.stopPropagation();
+  const menu = $("chatMenu");
+  const otherId = state.activeChatId;
+  const set = chatSettings();
+  const days = set.autoDeleteDays || 3;
+  const locked = !!lockedChats()[otherId];
+  menu.innerHTML = `
+    <button data-menu="lock">${locked ? "🔓 Remove chat lock" : "🔒 Lock this chat (PIN)"}</button>
+    <button data-menu="timing">⏱ Auto-delete: ${days} day${days === 1 ? "" : "s"}</button>
+    <button data-menu="exit">${set.deleteOnExit ? "✅" : "⬜"} Delete chat when I go back</button>
+    <button data-menu="shot">${set.screenshotAlert === false ? "⬜" : "✅"} Screenshot alert</button>
+    <button data-menu="clear">🧹 Clear this chat</button>
+    <div class="menu-note">Screenshot alert works where the phone/browser allows it. Some phones do not tell websites about screenshots.</div>`;
+  menu.classList.toggle("hidden");
+  menu.querySelectorAll("[data-menu]").forEach((b) => {
+    b.onclick = () => { menu.classList.add("hidden"); chatMenuAction(b.dataset.menu); };
+  });
+};
+document.addEventListener("click", (e) => {
+  if (!e.target.closest("#chatMenu") && !e.target.closest("#chatMenuBtn")) {
+    $("chatMenu").classList.add("hidden");
+  }
+});
+
+async function chatMenuAction(action) {
+  const otherId = state.activeChatId;
+  const set = chatSettings();
+  if (action === "lock") {
+    const locks = lockedChats();
+    if (locks[otherId]) {
+      delete locks[otherId];
+      localStorage.setItem("ds_locked_chats", JSON.stringify(locks));
+      toast("Chat lock removed 🔓");
+      return;
+    }
+    showModal(`
+      <h3>🔒 Lock this chat</h3>
+      <p class="muted">Set a PIN. Next time, this chat will ask for the PIN before opening.</p>
+      <label>New PIN (4 to 8 numbers)</label>
+      <input id="newPin" type="password" inputmode="numeric" maxlength="8" placeholder="PIN">
+      <div class="actions">
+        <button class="btn-grey" id="pinCancel">Cancel</button>
+        <button class="btn-primary" id="pinSave">Lock chat</button>
+      </div>`);
+    $("pinCancel").onclick = closeModal;
+    $("pinSave").onclick = async () => {
+      const pin = $("newPin").value.trim();
+      if (!/^\d{4,8}$/.test(pin)) { toast("PIN must be 4 to 8 numbers."); return; }
+      locks[otherId] = await pinHash(pin);
+      localStorage.setItem("ds_locked_chats", JSON.stringify(locks));
+      closeModal();
+      toast("Chat locked 🔒");
+    };
+  } else if (action === "timing") {
+    showModal(`
+      <h3>⏱ Auto-delete messages</h3>
+      <p class="muted">Old chat messages, photos and voice delete automatically. Names stay in your list.</p>
+      <div class="actions" style="flex-direction:column">
+        <button class="btn-soft" data-days="1">After 1 day</button>
+        <button class="btn-soft" data-days="3">After 3 days (recommended)</button>
+        <button class="btn-grey" id="timingCancel">Cancel</button>
+      </div>`);
+    $("timingCancel").onclick = closeModal;
+    document.querySelectorAll("[data-days]").forEach((b) => {
+      b.onclick = () => {
+        set.autoDeleteDays = parseInt(b.dataset.days, 10);
+        saveChatSettings(set);
+        closeModal();
+        toast("Auto-delete set: " + set.autoDeleteDays + " day(s) ⏱");
+      };
+    });
+  } else if (action === "exit") {
+    set.deleteOnExit = !set.deleteOnExit;
+    saveChatSettings(set);
+    toast(set.deleteOnExit
+      ? "On: this chat will delete when you go back 🧹"
+      : "Off: chat will stay when you go back.");
+  } else if (action === "shot") {
+    set.screenshotAlert = set.screenshotAlert === false ? true : false;
+    saveChatSettings(set);
+    toast(set.screenshotAlert
+      ? "Screenshot alert ON 📸"
+      : "Screenshot alert OFF.");
+  } else if (action === "clear") {
+    showModal(`
+      <h3>🧹 Clear this chat?</h3>
+      <p class="muted">All messages in this chat will be deleted for both people. The name stays in your list.</p>
+      <div class="actions">
+        <button class="btn-grey" id="clearCancel">Cancel</button>
+        <button class="btn-primary" id="clearYes">Yes, clear</button>
+      </div>`);
+    $("clearCancel").onclick = closeModal;
+    $("clearYes").onclick = async () => {
+      closeModal();
+      await deleteWholeChat(otherId);
+      await loadMessages();
+      toast("Chat cleared 🧹");
+    };
+  }
+}
+
+async function deleteWholeChat(otherId) {
+  try { await sb.rpc("delete_chat_messages", { other_id: otherId }); }
+  catch (err) { /* fall back to deleting my own messages */
+    await sb.from("messages").delete()
+      .eq("sender_id", state.user.id).eq("receiver_id", otherId);
+  }
+}
+
+/* Lock gate: ask PIN before showing a locked chat */
+async function checkChatLock(otherId) {
+  const hash = lockedChats()[otherId];
+  const gate = $("lockGate");
+  if (!hash) { gate.classList.add("hidden"); return true; }
+  gate.classList.remove("hidden");
+  $("messagesBox").classList.add("hidden");
+  $("chatForm").classList.add("hidden");
+  $("lockPinInput").value = "";
+  return new Promise((resolve) => {
+    $("lockOpenBtn").onclick = async () => {
+      if (await pinHash($("lockPinInput").value.trim()) === hash) {
+        gate.classList.add("hidden");
+        $("messagesBox").classList.remove("hidden");
+        $("chatForm").classList.remove("hidden");
+        resolve(true);
+      } else {
+        toast("Wrong PIN 🔒");
+      }
+    };
+  });
+}
+
+/* Screenshot alert: tell the other person (where the browser allows detecting it) */
+document.addEventListener("keydown", async (e) => {
+  if (e.key !== "PrintScreen") return;
+  if (!state.activeChatId || chatSettings().screenshotAlert === false) return;
+  toast("📸 Screenshot detected — the other person will be told.");
+  await sb.from("screenshot_events").insert({
+    sender_id: state.user.id, receiver_id: state.activeChatId,
+  });
+});
+async function checkScreenshotEvents(otherId) {
+  const { data } = await sb.from("screenshot_events")
+    .select("id, created_at")
+    .eq("sender_id", otherId).eq("receiver_id", state.user.id)
+    .order("created_at", { ascending: false }).limit(1);
+  if (!data || !data.length) return;
+  const ev = data[0];
+  if (state.lastShotEventId === ev.id) return;
+  const firstCheck = state.lastShotEventId === undefined;
+  state.lastShotEventId = ev.id;
+  if (!firstCheck && Date.now() - new Date(ev.created_at).getTime() < 10 * 60 * 1000) {
+    const p = profileById(otherId);
+    toast("📸 " + ((p && p.name) || "They") + " may have taken a screenshot of this chat.");
+  }
+}
 
 /* ---------- Invite friends ---------- */
 document.querySelectorAll(".invite-open").forEach((b) => { b.onclick = () => {
