@@ -211,18 +211,11 @@
       <form id="signupForm" class="hidden">
         <label for="signupName">Your name</label>
         <input id="signupName" type="text" autocomplete="name" maxlength="60" placeholder="e.g. Ali" required>
-        <label for="signupDob">Date of birth (you must be 18 or older)</label>
-        <input id="signupDob" type="date" required>
-        <label for="signupCity">City</label>
-        <input id="signupCity" type="text" maxlength="60" placeholder="e.g. Dubai">
         <label for="signupEmail">Email</label>
         <input id="signupEmail" type="email" autocomplete="email" placeholder="you@example.com" required>
         <label for="signupPassword">Password (at least 8 characters)</label>
         <input id="signupPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Make a strong password" required>
-        <div class="check-row">
-          <input type="checkbox" id="ageConfirm">
-          <span>I confirm I am <b>18 years old or older</b> and I will be kind and respectful to everyone.</span>
-        </div>
+        <p class="muted center" style="margin:12px 0 0">Adults 18+ only. Be kind and respectful to everyone.</p>
         <button class="btn-main" type="submit" id="signupSubmit">Create free account</button>
       </form>
 
@@ -544,23 +537,18 @@ function authNotice(msg, good) {
   const d = new Date();
   d.setFullYear(d.getFullYear() - 18);
   const max = d.toISOString().slice(0, 10);
-  $("signupDob").max = max;
   $("setupDob").max = max;
 })();
 
 $("signupForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const name = $("signupName").value.trim();
-  const dob = $("signupDob").value;
-  const city = $("signupCity").value.trim();
   const email = $("signupEmail").value.trim();
   const password = $("signupPassword").value;
 
-  const age = ageFromDob(dob);
   if (!name) return authNotice("Please write your name.");
-  if (age === null || age < 18) return authNotice("Sorry, DatingSpark is only for adults. You must be 18 or older to join.");
-  if (age > 110) return authNotice("Please check your date of birth.");
-  if (!$("ageConfirm").checked) return authNotice("Please tick the box to confirm you are 18 or older.");
+  if (!email) return authNotice("Please write your email.");
+  if (!password || password.length < 8) return authNotice("Password must be at least 8 characters.");
 
   const btn = $("signupSubmit");
   btn.disabled = true; btn.textContent = "Creating account...";
@@ -569,7 +557,7 @@ $("signupForm").addEventListener("submit", async (e) => {
       email, password,
       options: {
         emailRedirectTo: window.location.origin + window.location.pathname,
-        data: { name, dob, city },
+        data: { name },
       },
     });
     if (error && /failed to fetch|network|load failed/i.test(error.message || "")) {
@@ -578,7 +566,7 @@ $("signupForm").addEventListener("submit", async (e) => {
         email, password,
         options: {
           emailRedirectTo: window.location.origin + window.location.pathname,
-          data: { name, dob, city },
+          data: { name },
         },
       }));
     }
@@ -2013,8 +2001,20 @@ async function handleSession(session) {
     state.myProfile = profile || null;
 
     if (!profile) {
-      /* First login: prefill from signup details */
+      /* Simple signup: create the profile from the name and enter the app.
+         City, photo and bio can be added later in Profile. */
       const meta = session.user.user_metadata || {};
+      if (meta.name) {
+        const { data: created, error: createErr } = await sb.from("profiles")
+          .insert({ id: session.user.id, name: meta.name, age: null })
+          .select().single();
+        if (!createErr && created) {
+          state.myProfile = created;
+          await enterApp();
+          toast("Welcome to DatingSpark! 🎉 Add your photo in Profile.");
+          return;
+        }
+      }
       $("setupName").value = meta.name || "";
       $("setupDob").value = meta.dob || "";
       $("setupCity").value = meta.city || "";
