@@ -2484,11 +2484,14 @@ function startMusic(url, name, isHost, position, startAt) {
   a.onpause = updateMusicBar;
   a.onloadedmetadata = updateMusicBar;
   clearInterval(state.musicTimer);
-  state.musicTimer = setInterval(updateMusicBar, 500);
+  state.musicTimer = setInterval(updateMusicBar, 250);
   updateMusicBar();
 }
 function stopMusic(tellOther) {
-  if (state.musicAudio) { state.musicAudio.pause(); state.musicAudio = null; }
+  if (state.musicAudio) {
+    try { state.musicAudio.pause(); state.musicAudio.removeAttribute("src"); state.musicAudio.load(); } catch (e) {}
+    state.musicAudio = null;
+  }
   clearInterval(state.musicTimer);
   if (state.musicPath) {
     const path = state.musicPath; state.musicPath = null;
