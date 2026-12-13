@@ -143,6 +143,12 @@
   .private-grid .pp button{position:absolute;top:4px;right:4px;background:rgba(0,0,0,.65);color:#fff;border:0;border-radius:999px;width:28px;height:28px;cursor:pointer}
   .chat-banner{margin:10px 12px 0;padding:12px 14px;border-radius:14px;background:#fff4f8;border:1px solid #f5c6da;font-size:14px;line-height:1.45}
   .chat-banner button{margin-top:8px;width:100%;padding:11px}
+  .emoji-panel{display:flex;flex-wrap:wrap;gap:4px;padding:10px 12px;border-top:1px solid #f5e3ec;background:#fff}
+  .emoji-panel button{background:none;border:0;font-size:24px;padding:4px;cursor:pointer;border-radius:8px}
+  .emoji-panel button:hover{background:#fdeef4}
+  .bubble audio{width:220px;max-width:100%;display:block}
+  .rec-dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:#e0245e;animation:recblink 1s infinite}
+  @keyframes recblink{50%{opacity:.25}}
   .danger-zone{border-color:#f5c6c6}
   footer{max-width:640px;margin:0 auto;padding:0 18px 30px;text-align:center;color:var(--muted);font-size:12.5px}
 </style>
@@ -292,8 +298,11 @@
         </div>
         <div id="chatBanner" class="chat-banner hidden"></div>
         <div class="messages" id="messagesBox"></div>
+        <div id="emojiPanel" class="emoji-panel hidden"></div>
         <form class="chat-input" id="chatForm">
+          <button class="btn-soft" type="button" id="emojiBtn" title="Emoji">😊</button>
           <button class="btn-soft" type="button" id="chatPhotoBtn" title="Send a photo">📷</button>
+          <button class="btn-soft" type="button" id="voiceBtn" title="Voice message">🎤</button>
           <input id="chatText" type="text" maxlength="2000" placeholder="Write a message..." autocomplete="off">
           <button class="btn-primary" type="submit">Send</button>
         </form>
@@ -1497,6 +1506,8 @@ async function loadMessages() {
           } else {
             inner = `<button class="view-once-btn" data-view-once="${m.id}">📷 View photo<br><small>One time only — deletes after you close it</small></button>`;
           }
+        } else if (m.media_url && m.media_type === "audio") {
+          inner = `🎤 Voice message<audio controls preload="metadata" src="${esc(m.media_url)}"></audio>`;
         } else if (m.media_url) {
           inner = `<img class="chat-photo" src="${esc(m.media_url)}" alt="Photo">`;
         } else {
@@ -1662,6 +1673,113 @@ async function openViewOncePhoto(messageId) {
     await loadMessages();
   }
 }
+
+
+/* ---------- Emoji picker ---------- */
+const EMOJIS = ["😊","😂","❤️","😍","😘","🥰","😎","🤔","😢","😭","😡","👍","👏","🙏","🔥","🎉","💖","💌","🌹","☕","🍔","⚽","🎵","✈️","🏠","💼","📷","🎤","👋","🤝","💪","🌙","☀️","⭐","🍀","💯","🙈","😴","🤗","😇"];
+$("emojiPanel").innerHTML = EMOJIS.map((e) => `<button type="button" data-emoji="${e}">${e}</button>`).join("");
+$("emojiBtn").onclick = () => $("emojiPanel").classList.toggle("hidden");
+$("emojiPanel").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-emoji]");
+  if (!b) return;
+  const input = $("chatText");
+  input.value += b.dataset.emoji;
+  input.focus();
+});
+
+/* ---------- Voice messages ---------- */
+async function directLimitReached() {
+  if (relationshipWith(state.activeChatId).kind === "matched") return false;
+  const { count } = await sb.from("messages")
+    .select("id", { count: "exact", head: true })
+    .eq("sender_id", state.user.id).eq("receiver_id", state.activeChatId);
+  return (count || 0) >= DIRECT_MSG_LIMIT;
+}
+
+$("voiceBtn").onclick = async () => {
+  if (!state.activeChatId) return;
+  if (await directLimitReached()) {
+    toast("🔔 4 direct messages done. Follow each other to continue chatting.");
+    await loadMessages();
+    return;
+  }
+  if (!navigator.mediaDevices || !window.MediaRecorder) {
+    toast("Voice recording is not supported on this browser.");
+    return;
+  }
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch (err) {
+    toast("Please allow microphone permission to send a voice message 🎤");
+    return;
+  }
+  const chunks = [];
+  const recorder = new MediaRecorder(stream);
+  let seconds = 0;
+  showModal(`
+    <h3><span class="rec-dot"></span> Recording voice message</h3>
+    <p class="muted">Speak now. Max 60 seconds.</p>
+    <p style="font-size:28px;font-weight:800;text-align:center;margin:14px 0" id="recTimer">0:00</p>
+    <div class="actions">
+      <button class="btn-grey" id="recCancel">Cancel</button>
+      <button class="btn-primary" id="recStop">⏹ Stop</button>
+    </div>`);
+  const timer = setInterval(() => {
+    seconds++;
+    const el = $("recTimer");
+    if (el) el.textContent = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+    if (seconds >= 60 && recorder.state === "recording") recorder.stop();
+  }, 1000);
+  recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+  let cancelled = false;
+  recorder.onstop = () => {
+    clearInterval(timer);
+    stream.getTracks().forEach((t) => t.stop());
+    if (cancelled) { closeModal(); return; }
+    const type = recorder.mimeType || "audio/webm";
+    const blob = new Blob(chunks, { type });
+    const url = URL.createObjectURL(blob);
+    showModal(`
+      <h3>🎤 Voice message</h3>
+      <audio controls src="${url}" style="width:100%"></audio>
+      <div class="actions">
+        <button class="btn-grey" id="voiceCancel">Cancel</button>
+        <button class="btn-primary" id="voiceSend">Send voice message</button>
+      </div>`);
+    $("voiceCancel").onclick = () => { closeModal(); URL.revokeObjectURL(url); };
+    $("voiceSend").onclick = async () => {
+      const btn = $("voiceSend");
+      btn.disabled = true; btn.textContent = "Sending...";
+      try {
+        const ext = type.includes("mp4") ? "m4a" : type.includes("ogg") ? "ogg" : "webm";
+        const file = new File([blob], "voice-" + Date.now() + "." + ext, { type });
+        const path = `${state.user.id}/${Date.now()}-${file.name}`;
+        const { error: upErr } = await sb.storage.from("media").upload(path, file, { upsert: false });
+        if (upErr) throw upErr;
+        const { data } = sb.storage.from("media").getPublicUrl(path);
+        const { error } = await sb.from("messages").insert({
+          sender_id: state.user.id, receiver_id: state.activeChatId,
+          body: "🎤 Voice message", media_url: data.publicUrl, media_type: "audio",
+        });
+        if (error) throw error;
+        closeModal(); URL.revokeObjectURL(url);
+        toast("Voice message sent 🎤");
+        await loadMessages();
+      } catch (err) {
+        toast(err.message || "Voice message not sent. Please try again.");
+        btn.disabled = false; btn.textContent = "Send voice message";
+      }
+    };
+  };
+  $("recStop").onclick = () => { if (recorder.state === "recording") recorder.stop(); };
+  $("recCancel").onclick = () => {
+    cancelled = true;
+    if (recorder.state === "recording") recorder.stop();
+    else { clearInterval(timer); stream.getTracks().forEach((t) => t.stop()); closeModal(); }
+  };
+  recorder.start();
+};
 
 /* ============================================================
    RULES MODAL
