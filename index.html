@@ -286,7 +286,8 @@
     <div id="tab-home" class="tab-page">
       <h2 class="section-title">Home 🏠</h2>
       <p class="section-sub">See new posts from people.</p>
-      <button class="btn-main invite-open" style="margin:0 0 14px">💌 Invite friends to DatingSpark</button>
+      <button class="btn-main invite-open" style="margin:0 0 10px">💌 Invite friends to DatingSpark</button>
+      <button class="btn-soft" id="alertBtn" style="width:100%;margin:0 0 14px;padding:13px">🔔 Turn on message alerts (ring sound)</button>
       <div class="card post-box" style="margin-top:0">
         <textarea id="postCaption" maxlength="1000" placeholder="Write something nice..."></textarea>
         <div class="file-preview hidden" id="postPreview"></div>
@@ -2301,6 +2302,78 @@ document.querySelectorAll(".pw-eye").forEach((btn) => {
   };
 });
 
+
+/* ---------- Message alerts: ring sound + private notification ----------
+   The notification never shows the message or the sender's name. */
+function ringSound() {
+  try {
+    const ctx = ringSound.ctx || (ringSound.ctx = new (window.AudioContext || window.webkitAudioContext)());
+    if (ctx.state === "suspended") ctx.resume();
+    [0, 0.35].forEach((delay) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = 880;
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime + delay);
+      gain.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + delay + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + delay + 0.3);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(ctx.currentTime + delay);
+      osc.stop(ctx.currentTime + delay + 0.32);
+    });
+  } catch (err) {}
+  if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+}
+function updateAlertBtn() {
+  const btn = $("alertBtn");
+  if (!btn) return;
+  if (!("Notification" in window)) {
+    btn.textContent = "🔔 Alerts are not supported on this browser";
+    btn.disabled = true;
+  } else if (Notification.permission === "granted") {
+    btn.textContent = "🔔 Message alerts are ON";
+  } else if (Notification.permission === "denied") {
+    btn.textContent = "🔕 Alerts are blocked in browser settings";
+  }
+}
+$("alertBtn").onclick = async () => {
+  ringSound();
+  if ("Notification" in window && Notification.permission === "default") {
+    await Notification.requestPermission();
+  }
+  updateAlertBtn();
+  if ("Notification" in window && Notification.permission === "granted") {
+    new Notification("DatingSpark 💌", {
+      body: "Message alerts are on. Message text is never shown here.",
+      tag: "datingspark-alerts",
+    });
+  }
+};
+function notifyNewMessage() {
+  ringSound();
+  if ("Notification" in window && Notification.permission === "granted" && document.hidden) {
+    new Notification("DatingSpark 💌", {
+      body: "You have a new message. Open DatingSpark to read it.",
+      tag: "datingspark-message",
+      renotify: true,
+    });
+  }
+}
+/* Listen for new messages anywhere in the app */
+let inboxChannel = null;
+function startInboxAlerts() {
+  if (inboxChannel || !state.user) return;
+  inboxChannel = sb.channel("inbox-" + state.user.id)
+    .on("postgres_changes",
+      { event: "INSERT", schema: "public", table: "messages", filter: `receiver_id=eq.${state.user.id}` },
+      (payload) => {
+        if (payload.new.sender_id === state.activeChatId && !document.hidden) return;
+        notifyNewMessage();
+        refresh();
+      })
+    .subscribe();
+}
+
 /* ---------- Invite friends ---------- */
 document.querySelectorAll(".invite-open").forEach((b) => { b.onclick = () => {
   const link = "https://freedatingzone.github.io/free-dating/";
@@ -2373,6 +2446,8 @@ function showOnly(viewId) {
 }
 
 async function enterApp() {
+  updateAlertBtn();
+  startInboxAlerts();
   showOnly("appView");
   switchTab("home");
   await refresh();
