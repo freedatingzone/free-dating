@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>DatingSpark — Meet, Chat, Connect</title>
-<meta name="description" content="DatingSpark is a free friendship and dating community for adults 18+. Make a profile, post photos and videos, send requests, and chat.">
+<meta name="description" content="DatingSpark is a free friendship and dating community for adults 18+. Make a profile, post photos, send requests, and chat.">
 <meta name="theme-color" content="#e91e63">
 <style>
   :root{
@@ -163,7 +163,7 @@
       <div class="badges">
         <span class="badge">🔞 Adults 18+ only</span>
         <span class="badge">🆓 100% free</span>
-        <span class="badge">📸 Photos &amp; videos</span>
+        <span class="badge">📸 Photos</span>
         <span class="badge">💬 Easy chat</span>
       </div>
     </div>
@@ -245,12 +245,10 @@
         <div class="file-preview hidden" id="postPreview"></div>
         <div class="post-actions">
           <button class="btn-soft" id="addPhotoBtn">📷 Photo</button>
-          <button class="btn-soft" id="addVideoBtn">🎥 Video</button>
           <button class="btn-primary" id="publishBtn" style="margin-left:auto">Post</button>
         </div>
         <input type="file" id="postPhotoInput" accept="image/*" class="hidden">
-        <input type="file" id="postVideoInput" accept="video/*" class="hidden">
-        <p class="limit-note">Free space is small, please keep files light: photo max 5MB, video max 25MB. Short videos are best.</p>
+        <p class="limit-note">Photos and text only. Photo max size is 5MB.</p>
       </div>
       <div id="feedList"></div>
     </div>
@@ -862,9 +860,7 @@ function fillEditForm() {
    HOME FEED + POSTING
    ============================================================ */
 $("addPhotoBtn").onclick = () => $("postPhotoInput").click();
-$("addVideoBtn").onclick = () => $("postVideoInput").click();
 $("postPhotoInput").addEventListener("change", () => pickPostFile($("postPhotoInput").files[0], "photo"));
-$("postVideoInput").addEventListener("change", () => pickPostFile($("postVideoInput").files[0], "video"));
 
 function pickPostFile(file, type) {
   if (!file) return;
@@ -882,7 +878,7 @@ function pickPostFile(file, type) {
 $("publishBtn").onclick = async () => {
   const caption = $("postCaption").value.trim();
   const pending = state.pendingPostFile;
-  if (!caption && !pending) return toast("Write something or add a photo/video first.");
+  if (!caption && !pending) return toast("Write something or add a photo first.");
   const btn = $("publishBtn");
   btn.disabled = true; btn.textContent = "Posting...";
   try {
@@ -899,7 +895,7 @@ $("publishBtn").onclick = async () => {
     $("postCaption").value = "";
     $("postPreview").innerHTML = "";
     $("postPreview").classList.add("hidden");
-    $("postPhotoInput").value = ""; $("postVideoInput").value = "";
+    $("postPhotoInput").value = "";
     state.pendingPostFile = null;
     toast("Posted! 🎉");
     await refresh();
@@ -933,7 +929,7 @@ function renderFeed() {
   const box = $("feedList");
   if (!state.posts.length) {
     box.innerHTML = `<div class="empty"><span class="big">🌱</span>
-      <h3>No posts yet</h3><p>Be the first to post a photo or video above.</p></div>`;
+      <h3>No posts yet</h3><p>Be the first to post a photo or write something above.</p></div>`;
     return;
   }
   box.innerHTML = state.posts.map((post) => {
@@ -1658,7 +1654,7 @@ $("rulesBtn").onclick = () => {
       • Adults <b>18+</b> only. No exceptions.<br>
       • Be kind. No hate, threats, or sexual pressure.<br>
       • No asking for money. No scams. No spam.<br>
-      • Only post your own photos and videos.<br>
+      • Only post your own photos.<br>
       • Never share your password, bank details, or home address.<br>
       • Meet in a public place first and tell a friend.<br>
       • Report and block anyone who breaks these rules.
