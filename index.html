@@ -1908,6 +1908,7 @@ $("chatPhotoInput").addEventListener("change", () => {
   const file = $("chatPhotoInput").files[0];
   $("chatPhotoInput").value = "";
   if (!file || !state.activeChatId) return;
+  const otherId = state.activeChatId;
   const problem = checkFile(file, "photo");
   if (problem) return toast(problem);
   const previewUrl = URL.createObjectURL(file);
@@ -1928,7 +1929,6 @@ $("chatPhotoInput").addEventListener("change", () => {
     btn.disabled = true; btn.textContent = "Sending...";
     try {
       const viewOnce = $("viewOnceToggle").checked;
-      const otherId = state.activeChatId;
       if (viewOnce) {
         const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-60);
         const path = `${state.user.id}/${Date.now()}-${safeName}`;
