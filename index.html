@@ -284,6 +284,8 @@
         <input id="signupEmail" type="email" autocomplete="email" placeholder="you@example.com" required>
         <label for="signupPassword">Password (at least 8 characters)</label>
         <div class="pw-wrap"><input id="signupPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Make a strong password" required><button type="button" class="pw-eye" data-pw="signupPassword" title="Show password">👁️</button></div>
+        <label for="signupCity">CITY / COUNTRY</label>
+        <input id="signupCity" type="text" maxlength="60" placeholder="Example: Dubai, UAE">
         <label for="signupGender">GENDER</label>
         <select id="signupGender" required>
           <option value="">Select</option><option>Male</option><option>Female</option>
@@ -427,6 +429,8 @@
           <option value="">Select</option><option>Male</option><option>Female</option>
           <option>Transgender</option><option>Other</option><option>Prefer not to say</option>
         </select>
+        <label for="editAge">AGE</label>
+        <input id="editAge" type="number" min="18" max="110">
         <label for="editCity">CITY / COUNTRY</label>
         <input id="editCity" type="text" maxlength="60">
         <label for="editBio">ABOUT ME</label>
@@ -669,6 +673,8 @@ $("signupForm").addEventListener("submit", async (e) => {
   const age = parseInt($("signupAge").value, 10);
   if (!age || age < 18) return authNotice("Sorry, DatingSpark is only for adults. You must be 18 or older to join.");
   if (age > 110) return authNotice("Please check your age.");
+  const city = $("signupCity").value.trim();
+  if (!city) return authNotice("Please write your city / country.");
 
   const btn = $("signupSubmit");
   btn.disabled = true; btn.textContent = "Creating account...";
@@ -677,7 +683,7 @@ $("signupForm").addEventListener("submit", async (e) => {
       email, password,
       options: {
         emailRedirectTo: window.location.origin + window.location.pathname,
-        data: { name, age, gender: $("signupGender").value || null },
+        data: { name, age, city, gender: $("signupGender").value || null },
       },
     });
     if (error && /failed to fetch|network|load failed/i.test(error.message || "")) {
@@ -686,7 +692,7 @@ $("signupForm").addEventListener("submit", async (e) => {
         email, password,
         options: {
           emailRedirectTo: window.location.origin + window.location.pathname,
-          data: { name, age, gender: $("signupGender").value || null },
+          data: { name, age, city, gender: $("signupGender").value || null },
         },
       }));
     }
@@ -761,8 +767,8 @@ $("setupLogoutBtn").onclick = logout;
 /* ============================================================
    PROFILE SETUP + EDIT
    ============================================================ */
-async function saveProfile({ name, dob, city, bio, photoFile, isSetup, gender }) {
-  const age = ageFromDob(dob);
+async function saveProfile({ name, dob, city, bio, photoFile, isSetup, gender, age: givenAge }) {
+  const age = givenAge || ageFromDob(dob);
   if (!name) throw new Error("Please write your name.");
   if (isSetup && (age === null || age < 18)) throw new Error("You must be 18 or older to use DatingSpark.");
 
@@ -776,7 +782,7 @@ async function saveProfile({ name, dob, city, bio, photoFile, isSetup, gender })
   let data, error;
   if (state.myProfile && !isSetup) {
     ({ data, error } = await sb.from("profiles")
-      .update({ name, city: city || null, bio: bio || null, photo_url: photoUrl, gender: gender || null })
+      .update({ name, city: city || null, bio: bio || null, photo_url: photoUrl, gender: gender || null, age })
       .eq("id", state.user.id).select().single());
   } else {
     const row = { id: state.user.id, name, city: city || null, bio: bio || null, photo_url: photoUrl,
@@ -933,9 +939,13 @@ $("editSaveBtn").onclick = async () => {
   const btn = $("editSaveBtn");
   btn.disabled = true; btn.textContent = "Saving...";
   try {
+    const editAge = parseInt($("editAge").value, 10);
+    if (!editAge || editAge < 18 || editAge > 110) { toast("Please write your age (18+ only)."); return; }
+    if (!$("editCity").value.trim()) { toast("Please write your city / country."); return; }
     await saveProfile({
       name: $("editName").value.trim(),
       dob: null,
+      age: editAge,
       city: $("editCity").value.trim(),
       bio: $("editBio").value.trim(),
       gender: $("editGender").value,
@@ -1109,6 +1119,7 @@ function fillEditForm() {
   $("editCity").value = state.myProfile.city || "";
   $("editBio").value = state.myProfile.bio || "";
   $("editGender").value = state.myProfile.gender || "";
+  $("editAge").value = state.myProfile.age || "";
   $("editPhotoPlaceholder").textContent = (state.myProfile.name || "?").charAt(0).toUpperCase();
   $("editPhotoPlaceholder").style.display = state.myProfile.photo_url ? "none" : "flex";
   if (state.myProfile.photo_url && !state.croppedEditPhoto) {
@@ -1336,7 +1347,7 @@ async function openProfileView(id) {
       ${p.age ? `<p style="margin:4px 0"><b>Age:</b> ${p.age}</p>` : ""}
       ${p.gender ? `<p style="margin:4px 0"><b>Gender:</b> ${esc(p.gender)}</p>` : ""}
       <p style="margin:4px 0"><b>City / Country:</b> ${esc(p.city || "Somewhere nice")}</p>
-      ${dist ? `<p style="margin:4px 0"><b>Distance:</b> 📍 ${dist}</p>` : ""}
+      ${dist ? `<p style="margin:4px 0"><b>Distance:</b> ${dist}</p>` : ""}
     </div>
     <h4>About</h4>
     <p>${esc(p.bio || "No bio written yet.")}</p>
