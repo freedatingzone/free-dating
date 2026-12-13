@@ -1795,6 +1795,7 @@ function renderChatList() {
 }
 
 function switchTab(tab) {
+  try { sessionStorage.setItem("ds_tab", tab); } catch (e) {}
   if (tab !== "chat" && state.activeChatId) {
     deleteChatOnExitNow();
     closeChat();
@@ -3268,7 +3269,7 @@ async function enterApp() {
     }, 1200);
   }
   showOnly("appView");
-  switchTab("home");
+  switchTab(sessionStorage.getItem("ds_tab") || "home");
   await refresh();
 }
 
