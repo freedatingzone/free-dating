@@ -230,6 +230,11 @@
   .rec-dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:#e0245e;animation:recblink 1s infinite}
   @keyframes recblink{50%{opacity:.25}}
   .danger-zone{border-color:#f5c6c6}
+  img{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none}
+  .wm-wrap{position:relative}
+  .wm{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;overflow:hidden}
+  .wm span{transform:rotate(-24deg);font-size:26px;font-weight:800;color:rgba(255,255,255,.45);text-shadow:0 1px 6px rgba(0,0,0,.6);white-space:nowrap}
+  #privacyShield{position:fixed;inset:0;z-index:999;background:linear-gradient(135deg,#e0245e,#f97316);display:none;align-items:center;justify-content:center;flex-direction:column;color:#fff;font-size:34px;font-weight:800}
   footer{max-width:640px;margin:0 auto;padding:0 18px 30px;text-align:center;color:var(--muted);font-size:12.5px}
 </style>
 </head>
@@ -608,6 +613,14 @@ async function uploadMedia(file) {
   if (error) throw error;
   const { data } = sb.storage.from("media").getPublicUrl(path);
   return data.publicUrl;
+}
+
+async function uploadChatMedia(file) {
+  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-60);
+  const path = `${state.user.id}/${Date.now()}-${safeName}`;
+  const { error } = await sb.storage.from("chat-media").upload(path, file, { upsert: false, contentType: file.type || undefined });
+  if (error) throw error;
+  return path;
 }
 
 /* ============================================================
@@ -1003,15 +1016,17 @@ async function cleanupOldChats() {
       .lt("created_at", cutoff)
       .limit(200);
     if (!old || !old.length) return;
-    const mediaPaths = [], oncePaths = [];
+    const mediaPaths = [], oncePaths = [], chatMediaPaths = [];
     for (const m of old) {
       if (m.view_once && m.media_path) oncePaths.push(m.media_path);
+      else if (m.media_path) chatMediaPaths.push(m.media_path);
       else if (m.media_url && m.media_url.includes("/media/")) {
         mediaPaths.push(decodeURIComponent(m.media_url.split("/media/")[1]));
       }
     }
     if (mediaPaths.length) await sb.storage.from("media").remove(mediaPaths);
     if (oncePaths.length) await sb.storage.from("once").remove(oncePaths);
+    if (chatMediaPaths.length) await sb.storage.from("chat-media").remove(chatMediaPaths);
     await sb.from("messages").delete()
       .eq("sender_id", state.user.id).lt("created_at", cutoff);
   } catch (err) { /* cleanup is best-effort, never block the app */ }
@@ -1867,6 +1882,13 @@ async function loadMessages() {
     .order("created_at", { ascending: true }).limit(300);
   const box = $("messagesBox");
   state.currentMessages = data || [];
+  /* Private chat photos/voice/songs: make short-lived links only for the two people in chat */
+  for (const m of state.currentMessages) {
+    if (m.media_path && !m.view_once && !m.media_url) {
+      const { data: signed } = await sb.storage.from("chat-media").createSignedUrl(m.media_path, 3600);
+      if (signed) m.media_url = signed.signedUrl;
+    }
+  }
   if (error) { box.innerHTML = `<p class="muted center">Could not load messages.</p>`; return; }
   box.innerHTML = (data && data.length)
     ? data.map((m) => {
@@ -2018,8 +2040,51 @@ async function chatPhotoFlow() {
       return;
     }
   }
-  $("chatPhotoInput").click();
+  showModal(`
+    <h3>Send in chat</h3>
+    <div style="display:grid;gap:10px;margin-top:12px">
+      <button class="btn-primary" id="attachGallery">🖼️ Gallery — choose a photo</button>
+      <button class="btn-primary" id="attachCamera">📷 Camera — take a photo</button>
+      <button class="btn-primary" id="attachScan">📄 Scan document</button>
+      <button class="btn-grey" id="attachCancel">Cancel</button>
+    </div>
+    <p class="muted">Scan makes the document clear and easy to read, like a scanner.</p>`);
+  const pick = (capture, scan) => {
+    closeModal();
+    state.scanMode = scan;
+    const input = $("chatPhotoInput");
+    if (capture) input.setAttribute("capture", "environment");
+    else input.removeAttribute("capture");
+    input.click();
+  };
+  $("attachGallery").onclick = () => pick(false, false);
+  $("attachCamera").onclick = () => pick(true, false);
+  $("attachScan").onclick = () => pick(true, true);
+  $("attachCancel").onclick = closeModal;
 };
+
+async function scanEnhance(file) {
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const d = img.data;
+    for (let i = 0; i < d.length; i += 4) {
+      let g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+      g = Math.max(0, Math.min(255, (g - 128) * 1.45 + 140));
+      d[i] = d[i + 1] = d[i + 2] = g;
+    }
+    ctx.putImageData(img, 0, 0);
+    const blob = await new Promise((res) => canvas.toBlob(res, "image/jpeg", 0.88));
+    if (!blob) return file;
+    return new File([blob], "scan-" + Date.now() + ".jpg", { type: "image/jpeg" });
+  } catch (err) { return file; }
+}
 
 
 /* Shrink big phone photos so they send fast (max 1280px, JPEG). */
@@ -2041,19 +2106,22 @@ async function compressPhoto(file) {
   }
 }
 
-$("chatPhotoInput").addEventListener("change", () => {
-  const file = $("chatPhotoInput").files[0];
+$("chatPhotoInput").addEventListener("change", async () => {
+  let file = $("chatPhotoInput").files[0];
   $("chatPhotoInput").value = "";
   if (!file || !state.activeChatId) return;
   const otherId = state.activeChatId;
   const problem = checkFile(file, "photo");
   if (problem) return toast(problem);
+  const isScan = !!state.scanMode;
+  state.scanMode = false;
+  if (isScan) { toast("Scanning document... 📄"); file = await scanEnhance(file); }
   const previewUrl = URL.createObjectURL(file);
   showModal(`
-    <h3>Send photo 📷</h3>
+    <h3>${isScan ? "Send scanned document 📄" : "Send photo 📷"}</h3>
     <img class="once-img" src="${previewUrl}" alt="Your photo">
     <div class="check-row" style="margin-top:14px">
-      <input type="checkbox" id="viewOnceToggle" checked>
+      <input type="checkbox" id="viewOnceToggle" ${isScan ? "" : "checked"}>
       <span><b>View once</b> — they can open it one time only. After they close it, the photo deletes itself.</span>
     </div>
     <div class="actions">
@@ -2078,10 +2146,10 @@ $("chatPhotoInput").addEventListener("change", () => {
         });
         if (error) throw error;
       } else {
-        const url = await uploadMedia(sendFile);
+        const path = await uploadChatMedia(sendFile);
         const { error } = await sb.from("messages").insert({
           sender_id: state.user.id, receiver_id: otherId,
-          body: "📷 Photo", media_url: url, view_once: false,
+          body: "📷 Photo", media_path: path, view_once: false,
         });
         if (error) throw error;
       }
@@ -2116,7 +2184,8 @@ async function openViewOncePhoto(messageId) {
       .eq("id", messageId);
     showModal(`
       <h3>One-time photo 📷</h3>
-      <img class="once-img" src="${esc(signed.signedUrl)}" alt="One-time photo">
+      <div class="wm-wrap"><img class="once-img" src="${esc(signed.signedUrl)}" alt="One-time photo">
+      <div class="wm"><span>${esc((state.myProfile && state.myProfile.name) || "DatingSpark")} · ${new Date().toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})}</span></div></div>
       <p class="muted" style="margin-top:10px">This photo deletes itself in <b id="onceCountdown">3</b> seconds.</p>
       <div class="actions"><button class="btn-primary" id="onceCloseBtn">Close and delete</button></div>`);
     let finished = false;
@@ -2216,12 +2285,11 @@ async function startVoiceRecord(e) {
       const ext = type.includes("mp4") ? "m4a" : type.includes("ogg") ? "ogg" : "webm";
       const file = new File([blob], "voice-" + Date.now() + "." + ext, { type });
       const path = `${state.user.id}/${Date.now()}-${file.name}`;
-      const { error: upErr } = await sb.storage.from("media").upload(path, file, { upsert: false });
+      const { error: upErr } = await sb.storage.from("chat-media").upload(path, file, { upsert: false });
       if (upErr) throw upErr;
-      const { data } = sb.storage.from("media").getPublicUrl(path);
       const { error } = await sb.from("messages").insert({
         sender_id: state.user.id, receiver_id: state.activeChatId,
-        body: "🎤 Voice message", media_url: data.publicUrl, media_type: "audio",
+        body: "🎤 Voice message", media_path: path, media_type: "audio",
       });
       if (error) throw error;
       await loadMessages();
@@ -2366,6 +2434,7 @@ function stopMusic(tellOther) {
   if (tellOther) broadcastMusic({ action: "stop" });
 }
 async function pickSongTogether() {
+  const otherId = state.activeChatId;
   const input = document.createElement("input");
   input.type = "file"; input.accept = "audio/*";
   input.onchange = async () => {
@@ -2375,12 +2444,23 @@ async function pickSongTogether() {
     toast("Uploading song... 🎵");
     const ext = (file.name.split(".").pop() || "mp3").toLowerCase().replace(/[^a-z0-9]/g, "") || "mp3";
     const path = `${state.user.id}/music-${Date.now()}.${ext}`;
-    const { error } = await sb.storage.from("media").upload(path, file, { contentType: file.type || "audio/mpeg" });
+    const { error } = await sb.storage.from("chat-media").upload(path, file, { contentType: file.type || "audio/mpeg" });
     if (error) { toast("Could not upload song: " + error.message); return; }
-    const { data } = sb.storage.from("media").getPublicUrl(path);
+    const { data: signedSong } = await sb.storage.from("chat-media").createSignedUrl(path, 3600);
+    const data = { publicUrl: signedSong ? signedSong.signedUrl : "" };
     const name = file.name.replace(/\.[^.]+$/, "");
-    startMusic(data.publicUrl, name, true, 0, Date.now() + 800);
-    broadcastMusic({ action: "play", url: data.publicUrl, name, position: 0, startAt: Date.now() + 800 });
+    /* File picker can throw us out of the chat (like photos did): go back in first */
+    if (otherId && (state.activeChatId !== otherId || $("chatPanel").classList.contains("hidden"))) {
+      await openChat(otherId);
+    }
+    /* Also leave the song in chat so the other person gets it even if chat was closed */
+    await sb.from("messages").insert({
+      sender_id: state.user.id, receiver_id: otherId,
+      body: "🎵 " + name, media_path: path, media_type: "audio",
+    });
+    await loadMessages();
+    startMusic(data.publicUrl, name, true, 0, Date.now() + 1000);
+    setTimeout(() => broadcastMusic({ action: "play", url: data.publicUrl, name, position: 0, startAt: Date.now() + 800 }), 700);
     toast("🎵 Playing for both of you");
   };
   input.click();
@@ -3085,6 +3165,25 @@ sb.auth.getSession().then(({ data }) => {
   state.accessToken = data.session ? data.session.access_token : null;
   handleSession(data.session);
 });
+/* Privacy shield: hide content when app goes to background, block photo saving */
+(function () {
+  const shield = document.createElement("div");
+  shield.id = "privacyShield";
+  shield.innerHTML = "<div>DatingSpark 💖</div><div style='font-size:16px;font-weight:600;margin-top:8px'>Private</div>";
+  document.body.appendChild(shield);
+  const show = () => { shield.style.display = "flex"; };
+  const hide = () => { shield.style.display = "none"; };
+  document.addEventListener("visibilitychange", () => { document.hidden ? show() : hide(); });
+  window.addEventListener("blur", show);
+  window.addEventListener("focus", hide);
+  document.addEventListener("contextmenu", (e) => {
+    if (e.target.closest("img") || e.target.closest(".bubble")) e.preventDefault();
+  });
+  document.addEventListener("dragstart", (e) => {
+    if (e.target.closest("img")) e.preventDefault();
+  });
+})();
+
 </script>
 </body>
 </html>
