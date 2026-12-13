@@ -1237,6 +1237,35 @@ document.querySelectorAll("[data-filter]").forEach((chip) => {
   };
 });
 
+async function openProfileView(id) {
+  const p = profileById(id);
+  if (!p) return;
+  const posts = state.posts.filter((post) => post.user_id === id);
+  const postHtml = posts.length ? posts.map((post) => `
+    <div class="card" style="margin:8px 0">
+      ${post.media_url && post.media_type === "image" ? `<img src="${esc(post.media_url)}" alt="" style="width:100%;border-radius:12px">` : ""}
+      ${post.caption ? `<p style="margin:8px 0 0">${esc(post.caption)}</p>` : ""}
+      <p class="muted" style="margin:6px 0 0">${timeAgo(post.created_at)}</p>
+    </div>`).join("")
+    : `<p class="muted">No public posts yet.</p>`;
+  showModal(`
+    <div style="text-align:center">
+      ${p.photo_url ? `<img src="${esc(p.photo_url)}" alt="" style="width:140px;height:140px;border-radius:50%;object-fit:cover">` : `<div style="font-size:80px">🙂</div>`}
+      <h3 style="margin:10px 0 2px">${esc(p.name)}${p.age ? ", " + p.age : ""}</h3>
+      <p class="muted" style="margin:0">${esc(p.city || "Somewhere nice")}${p.last_seen_at && isOnline(p.last_seen_at) ? " · 🟢 Online now" : p.last_seen_at ? " · last seen " + timeAgo(p.last_seen_at) : ""}${distanceText(p) ? " · " + distanceText(p) : ""}</p>
+    </div>
+    ${p.bio ? `<h4>About</h4><p>${esc(p.bio)}</p>` : `<p class="muted">No bio written yet.</p>`}
+    ${actionButtonsHtml(p.id)}
+    ${p.has_private_photos ? `<div class="big-actions">${privatePhotoButtonHtml(p.id)}</div>` : ""}
+    <h4>Public posts</h4>
+    ${postHtml}
+    <div class="small-actions">
+      <button data-action="report" data-id="${p.id}">🚩 Report</button>
+      <button data-action="block" data-id="${p.id}">🚫 Block</button>
+    </div>
+    <div class="actions"><button class="btn-grey" onclick="closeModal()">Close</button></div>`);
+}
+
 function renderDiscover() {
   const q = ($("discoverSearch").value || "").trim().toLowerCase();
   let people = state.profiles.filter((p) =>
@@ -1256,7 +1285,7 @@ function renderDiscover() {
     return;
   }
   box.innerHTML = people.map((p) => `<div class="person-card">
-      <div class="person-head">
+      <div class="person-head" data-action="view-profile" data-id="${p.id}" style="cursor:pointer" title="View profile">
         ${avatarHtml(p)}
         <div>
           <div class="person-name">${esc(p.name)}${p.age ? ", " + p.age : ""}</div>
@@ -1267,6 +1296,7 @@ function renderDiscover() {
       ${actionButtonsHtml(p.id)}
       ${p.has_private_photos ? `<div class="big-actions">${privatePhotoButtonHtml(p.id)}</div>` : ""}
       <div class="small-actions">
+        <button data-action="view-profile" data-id="${p.id}">👀 View profile</button>
         <button data-action="report" data-id="${p.id}">🚩 Report</button>
         <button data-action="block" data-id="${p.id}">🚫 Block</button>
       </div>
@@ -1530,7 +1560,7 @@ document.addEventListener("click", async (e) => {
         "You will no longer be able to chat with this person.", "Yes, remove");
       if (ok) { await deleteRequest(id, "Connection removed."); if (state.activeChatId === id) closeChat(); await refresh(); }
     }
-    else if (action === "open-chat") { openChat(id); }
+    else if (action === "open-chat") { closeModal(); openChat(id); }
     else if (action === "delete-chat-name") {
       const person = profileById(id);
       const ok = await confirmModal("Delete this chat?",
@@ -1590,6 +1620,7 @@ document.addEventListener("click", async (e) => {
     }
     else if (action === "block") { await blockPerson(id); }
     else if (action === "report") { reportPerson(id); }
+    else if (action === "view-profile") { openProfileView(id); }
     else if (action === "like") {
       if (state.myLikes.has(id)) {
         await sb.from("post_likes").delete().eq("post_id", id).eq("user_id", state.user.id);
