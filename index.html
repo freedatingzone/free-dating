@@ -1977,17 +1977,13 @@ $("chatMenuBtn").onclick = (e) => {
   const set = chatSettings();
   const days = set.autoDeleteDays || 3;
   const locked = !!lockedChats()[otherId];
-  const muted = (set.mutedChats || []).includes(otherId);
-  const fav = (set.favouriteChats || []).includes(otherId);
   menu.innerHTML = `
-    <button data-menu="contact">View contact</button>
-    <button data-menu="search">Search</button>
-    <button data-menu="favourite">${fav ? "Remove from favourites" : "Add to favourites"}</button>
-    <button data-menu="media">Media, links and docs</button>
-    <button data-menu="mute">${muted ? "Unmute notifications" : "Mute notifications"}</button>
-    <button data-menu="timing">Disappearing messages</button>
-    <button data-menu="invite">Invite friends</button>
-    <button data-menu="more">More</button>`;
+    <button data-menu="lock">${locked ? "🔓 Remove chat lock" : "🔒 Lock this chat (PIN)"}</button>
+    <button data-menu="timing">⏱ Auto-delete: ${days} day${days === 1 ? "" : "s"}</button>
+    <button data-menu="exit">${set.deleteOnExit ? "✅" : "⬜"} Delete chat when I go back</button>
+    <button data-menu="shot">${set.screenshotAlert === false ? "⬜" : "✅"} Screenshot alert</button>
+    <button data-menu="clear">🧹 Clear this chat</button>
+    <div class="menu-note">Screenshot alert works where the phone/browser allows it. Some phones do not tell websites about screenshots.</div>`;
   menu.classList.toggle("hidden");
   menu.querySelectorAll("[data-menu]").forEach((b) => {
     b.onclick = () => { menu.classList.add("hidden"); chatMenuAction2(b.dataset.menu); };
