@@ -248,6 +248,7 @@
     <div id="tab-home" class="tab-page">
       <h2 class="section-title">Home 🏠</h2>
       <p class="section-sub">See new posts from people.</p>
+      <button class="btn-main invite-open" style="margin:0 0 14px">💌 Invite friends to DatingSpark</button>
       <div class="card post-box" style="margin-top:0">
         <textarea id="postCaption" maxlength="1000" placeholder="Write something nice..."></textarea>
         <div class="file-preview hidden" id="postPreview"></div>
@@ -288,7 +289,7 @@
     <div id="tab-chat" class="tab-page hidden">
       <h2 class="section-title">Chat 💬</h2>
       <p class="section-sub">You can send 4 direct messages to anyone. Follow each other to chat without limit.</p>
-      <button class="btn-main" id="inviteBtn" style="margin:0 0 14px">💌 Invite friends to DatingSpark</button>
+      <button class="btn-main invite-open" style="margin:0 0 14px">💌 Invite friends to DatingSpark</button>
       <div id="chatList"></div>
       <div id="chatPanel" class="chat-panel hidden">
         <div class="chat-head">
@@ -1786,7 +1787,7 @@ $("voiceBtn").onclick = async () => {
 
 
 /* ---------- Invite friends ---------- */
-$("inviteBtn").onclick = () => {
+document.querySelectorAll(".invite-open").forEach((b) => { b.onclick = () => {
   const link = "https://datingspark-usman.github.io/datingspark/";
   const text = "Join me on DatingSpark — meet new people, chat and connect. It is free for adults 18+.";
   const encText = encodeURIComponent(text + " " + link);
@@ -1824,7 +1825,7 @@ $("inviteBtn").onclick = () => {
       } catch (err) { toast(link); }
     }
   };
-};
+}; });
 
 /* ============================================================
    RULES MODAL
