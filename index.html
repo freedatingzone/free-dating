@@ -3206,6 +3206,15 @@ document.addEventListener("click", async (e) => {
 
 /* ---------- Install as app (PWA) ---------- */
 let installPrompt = null;
+function hideInstallIfInstalled() {
+  const standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  if (standalone || localStorage.getItem("ds_installed")) $("installBtn").classList.add("hidden");
+}
+hideInstallIfInstalled();
+window.addEventListener("appinstalled", () => {
+  localStorage.setItem("ds_installed", "1");
+  $("installBtn").classList.add("hidden");
+});
 window.addEventListener("beforeinstallprompt", (e) => {
   e.preventDefault();
   installPrompt = e;
@@ -3213,7 +3222,11 @@ window.addEventListener("beforeinstallprompt", (e) => {
 $("installBtn").onclick = async () => {
   if (installPrompt) {
     installPrompt.prompt();
-    await installPrompt.userChoice;
+    const choice = await installPrompt.userChoice;
+    if (choice && choice.outcome === "accepted") {
+      localStorage.setItem("ds_installed", "1");
+      $("installBtn").classList.add("hidden");
+    }
     installPrompt = null;
   } else {
     toast("Chrome menu (⋮) dabao, phir 'Add to Home screen' / 'Install app' choose karo 📱");
