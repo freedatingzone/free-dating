@@ -2875,7 +2875,8 @@ async function enterApp() {
   $("adminNavBtn").classList.toggle("hidden", !isAdmin());
   if ("Notification" in window && Notification.permission === "granted") setupPushAlerts();
   if ("Notification" in window && Notification.permission === "default" &&
-      !chatSettings().pushAlertsOff) {
+      !chatSettings().pushAlertsOff && !localStorage.getItem("ds_alert_asked")) {
+    localStorage.setItem("ds_alert_asked", "1");
     setTimeout(() => {
       showModal(`
         <h3>🔔 Message alerts</h3>
