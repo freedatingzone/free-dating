@@ -122,6 +122,12 @@
   .wa-round{flex:0 0 auto;width:50px;height:50px;border-radius:50%;border:0;background:#00a884;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(11,20,26,.3)}
   .wa-round svg{width:25px;height:25px}
   .wa-round:active{background:#008f6f}
+  /* Full-screen chat like WhatsApp: no header, no bottom menu, only back */
+  body.chat-open header, body.chat-open nav.bottom{display:none!important}
+  body.chat-open #tab-chat .section-title, body.chat-open #tab-chat .section-sub,
+  body.chat-open #tab-chat .invite-open{display:none!important}
+  body.chat-open .chat-panel{position:fixed;inset:0;height:100dvh;min-height:0;margin:0;border:0;border-radius:0;z-index:80}
+  body.chat-open main{padding:0}
   .chat-row{display:flex;align-items:center;gap:13px;padding:11px 6px;border-bottom:1px solid #f0f2f5;cursor:pointer;background:#fff}
   .chat-row:active{background:#f5f6f6}
   .chat-row .avatar{width:50px;height:50px;font-size:20px;flex:0 0 auto}
@@ -1486,6 +1492,7 @@ async function openChat(otherId) {
   state.activeChatId = otherId;
   $("chatList").classList.add("hidden");
   $("chatPanel").classList.remove("hidden");
+  document.body.classList.add("chat-open");
   $("chatName").textContent = (p && p.name) || "Chat";
   $("chatMeta").textContent = p && p.city ? p.city : "";
   $("chatAvatar").outerHTML = avatarHtml(p).replace('class="avatar', 'id="chatAvatar" class="avatar');
@@ -1496,6 +1503,7 @@ async function openChat(otherId) {
 
 function closeChat() {
   state.activeChatId = null;
+  document.body.classList.remove("chat-open");
   state.bannerShownFor = null;
   $("chatPanel").classList.add("hidden");
   $("chatList").classList.remove("hidden");
