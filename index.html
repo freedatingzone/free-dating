@@ -147,6 +147,8 @@
   .emoji-panel button{background:none;border:0;font-size:24px;padding:4px;cursor:pointer;border-radius:8px}
   .emoji-panel button:hover{background:#fdeef4}
   .bubble audio{width:220px;max-width:100%;display:block}
+  .invite-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+  .invite-grid a,.invite-grid button{display:flex;align-items:center;justify-content:center;gap:8px;padding:14px;border-radius:14px;background:#fff4f8;border:1px solid #f5c6da;color:var(--text);font-weight:700;text-decoration:none;cursor:pointer;font-size:15px}
   .rec-dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:#e0245e;animation:recblink 1s infinite}
   @keyframes recblink{50%{opacity:.25}}
   .danger-zone{border-color:#f5c6c6}
@@ -286,6 +288,7 @@
     <div id="tab-chat" class="tab-page hidden">
       <h2 class="section-title">Chat 💬</h2>
       <p class="section-sub">You can send 4 direct messages to anyone. Follow each other to chat without limit.</p>
+      <button class="btn-main" id="inviteBtn" style="margin:0 0 14px">💌 Invite friends to DatingSpark</button>
       <div id="chatList"></div>
       <div id="chatPanel" class="chat-panel hidden">
         <div class="chat-head">
@@ -1779,6 +1782,48 @@ $("voiceBtn").onclick = async () => {
     else { clearInterval(timer); stream.getTracks().forEach((t) => t.stop()); closeModal(); }
   };
   recorder.start();
+};
+
+
+/* ---------- Invite friends ---------- */
+$("inviteBtn").onclick = () => {
+  const link = "https://datingspark-usman.github.io/datingspark/";
+  const text = "Join me on DatingSpark — meet new people, chat and connect. It is free for adults 18+.";
+  const encText = encodeURIComponent(text + " " + link);
+  const encLink = encodeURIComponent(link);
+  showModal(`
+    <h3>💌 Invite friends</h3>
+    <p class="muted">Send this invite on WhatsApp, Messenger or any social media.</p>
+    <div class="invite-grid">
+      <a href="https://wa.me/?text=${encText}" target="_blank" rel="noopener">🟢 WhatsApp</a>
+      <a href="fb-messenger://share/?link=${encLink}" target="_blank" rel="noopener">💬 Messenger</a>
+      <a href="https://www.facebook.com/sharer/sharer.php?u=${encLink}" target="_blank" rel="noopener">📘 Facebook</a>
+      <a href="https://t.me/share/url?url=${encLink}&text=${encodeURIComponent(text)}" target="_blank" rel="noopener">✈️ Telegram</a>
+      <a href="https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encLink}" target="_blank" rel="noopener">🐦 X (Twitter)</a>
+      <a href="mailto:?subject=${encodeURIComponent("Join me on DatingSpark")}&body=${encText}">✉️ Email</a>
+      <button type="button" id="inviteCopyBtn">🔗 Copy link</button>
+      <button type="button" id="inviteShareBtn">📤 More options</button>
+    </div>
+    <div class="actions"><button class="btn-grey" id="inviteCloseBtn">Close</button></div>`);
+  $("inviteCloseBtn").onclick = closeModal;
+  $("inviteCopyBtn").onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(link);
+      toast("Invite link copied 🔗 Paste it anywhere.");
+    } catch (err) {
+      toast(link);
+    }
+  };
+  $("inviteShareBtn").onclick = async () => {
+    if (navigator.share) {
+      try { await navigator.share({ title: "DatingSpark", text, url: link }); } catch (err) {}
+    } else {
+      try {
+        await navigator.clipboard.writeText(text + " " + link);
+        toast("Invite copied 🔗 Paste it anywhere.");
+      } catch (err) { toast(link); }
+    }
+  };
 };
 
 /* ============================================================
