@@ -399,6 +399,20 @@
         <button class="btn-danger" id="deleteDataBtn" style="width:100%;padding:13px">Delete all my data</button>
       </div>
     </div>
+    <!-- ADMIN (owner only) -->
+    <div id="tab-admin" class="tab-page hidden">
+      <h2 class="section-title">Admin 👑</h2>
+      <p class="section-sub">Everything on DatingSpark, in your hands.</p>
+      <div id="adminStats" class="card" style="margin-top:0"></div>
+      <h3 style="margin:18px 0 8px">🚨 Reports</h3>
+      <div id="adminReports"></div>
+      <h3 style="margin:18px 0 8px">💬 All chats</h3>
+      <div id="adminChats"></div>
+      <h3 style="margin:18px 0 8px">👥 All users</h3>
+      <div id="adminUsers"></div>
+      <h3 style="margin:18px 0 8px">📝 All posts</h3>
+      <div id="adminPosts"></div>
+    </div>
   </section>
 </main>
 
@@ -413,6 +427,7 @@
   <button data-tab="requests"><span class="ic">💌</span>Requests<span class="nav-badge hidden" id="reqBadge">0</span></button>
   <button data-tab="chat"><span class="ic">💬</span>Chat</button>
   <button data-tab="profile"><span class="ic">👤</span>Profile</button>
+  <button data-tab="admin" id="adminNavBtn" class="hidden"><span class="ic">👑</span>Admin</button>
 </nav>
 
 <div id="toast"></div>
@@ -1537,6 +1552,7 @@ function switchTab(tab) {
   document.querySelectorAll(".tab-page").forEach((el) => el.classList.add("hidden"));
   $("tab-" + tab).classList.remove("hidden");
   if (tab === "chat") closeChat(); /* list of names first, never an open chat */
+  if (tab === "admin") loadAdmin();
   document.querySelectorAll("nav.bottom button").forEach((b) =>
     b.classList.toggle("active", b.dataset.tab === tab));
   window.scrollTo({ top: 0 });
@@ -2427,6 +2443,118 @@ async function stopPushAlerts() {
   } catch (err) {}
 }
 
+
+/* ---------- Admin panel (owner only) ---------- */
+function isAdmin() { return !!(state.myProfile && state.myProfile.is_admin); }
+async function loadAdmin() {
+  if (!isAdmin()) return;
+  const [usersRes, postsRes, msgsRes, reportsRes] = await Promise.all([
+    sb.from("profiles").select("*").order("created_at", { ascending: false }),
+    sb.from("posts").select("*").order("created_at", { ascending: false }).limit(100),
+    sb.from("messages").select("*").order("created_at", { ascending: false }).limit(300),
+    sb.from("reports").select("*").order("created_at", { ascending: false }).limit(100),
+  ]);
+  const users = usersRes.data || [], posts = postsRes.data || [],
+        msgs = msgsRes.data || [], reports = reportsRes.data || [];
+  const nameOf = (id) => {
+    const u = users.find((x) => x.id === id);
+    return u ? u.name : "Deleted user";
+  };
+  const online = users.filter((u) => isOnline(u.last_seen_at)).length;
+  $("adminStats").innerHTML =
+    `<b>👥 Users:</b> ${users.length} &nbsp; <b>🟢 Online now:</b> ${online}<br>
+     <b>📝 Posts:</b> ${posts.length} &nbsp; <b>💬 Messages (recent):</b> ${msgs.length} &nbsp;
+     <b>🚨 Reports:</b> ${reports.length}`;
+
+  $("adminReports").innerHTML = reports.length ? reports.map((r) => `
+    <div class="row-card"><div class="grow">
+      <div class="person-name">${esc(nameOf(r.reporter_id))} reported ${esc(nameOf(r.reported_id))}</div>
+      <div class="person-meta">${esc(r.reason || "")} ${esc(r.details || "")} · ${new Date(r.created_at).toLocaleString()}</div>
+    </div>
+    <button class="chat-del-btn" data-admin="del-report" data-id="${r.id}" title="Delete report">🗑️</button>
+    </div>`).join("") : `<p class="muted">No reports. Good.</p>`;
+
+  const pairs = new Map();
+  for (const m of msgs) {
+    const key = [m.sender_id, m.receiver_id].sort().join("|");
+    if (!pairs.has(key)) pairs.set(key, { a: m.sender_id, b: m.receiver_id, last: m, count: 0 });
+    pairs.get(key).count++;
+  }
+  $("adminChats").innerHTML = pairs.size ? [...pairs.values()].map((c) => `
+    <div class="row-card"><div class="grow">
+      <div class="person-name">${esc(nameOf(c.a))} ↔ ${esc(nameOf(c.b))}</div>
+      <div class="person-meta">${c.count} recent messages · last: ${esc((c.last.body || "").slice(0, 60))}</div>
+    </div>
+    <button class="btn-soft" data-admin="view-chat" data-a="${c.a}" data-b="${c.b}">View</button>
+    <button class="chat-del-btn" data-admin="del-chat" data-a="${c.a}" data-b="${c.b}" title="Delete chat">🗑️</button>
+    </div>`).join("") : `<p class="muted">No chats yet.</p>`;
+  state.adminMsgs = msgs;
+  state.adminNameOf = nameOf;
+
+  $("adminUsers").innerHTML = users.map((u) => `
+    <div class="row-card">
+      ${avatarHtml(u)}
+      <div class="grow">
+        <div class="person-name">${esc(u.name)}${u.age ? ", " + u.age : ""}${u.is_admin ? " 👑" : ""}${isOnline(u.last_seen_at) ? " 🟢" : ""}</div>
+        <div class="person-meta">${esc(u.city || "")} ${u.last_seen_at ? "· last seen " + new Date(u.last_seen_at).toLocaleString() : ""}</div>
+      </div>
+      ${u.id !== state.user.id ? `<button class="chat-del-btn" data-admin="del-user" data-id="${u.id}" title="Delete user">🗑️</button>` : ""}
+    </div>`).join("");
+
+  $("adminPosts").innerHTML = posts.length ? posts.map((post) => `
+    <div class="row-card"><div class="grow">
+      <div class="person-name">${esc(nameOf(post.user_id))}</div>
+      <div class="person-meta">${esc((post.body || "").slice(0, 100))} · ${new Date(post.created_at).toLocaleString()}</div>
+      ${post.media_url ? `<img src="${esc(post.media_url)}" style="max-width:160px;border-radius:10px;margin-top:8px">` : ""}
+    </div>
+    <button class="chat-del-btn" data-admin="del-post" data-id="${post.id}" title="Delete post">🗑️</button>
+    </div>`).join("") : `<p class="muted">No posts yet.</p>`;
+}
+
+document.addEventListener("click", async (e) => {
+  const btn = e.target.closest("[data-admin]");
+  if (!btn || !isAdmin()) return;
+  const action = btn.dataset.admin;
+  try {
+    if (action === "view-chat") {
+      const msgs = (state.adminMsgs || [])
+        .filter((m) => [m.sender_id, m.receiver_id].sort().join("|") ===
+                        [btn.dataset.a, btn.dataset.b].sort().join("|"))
+        .reverse();
+      showModal(`
+        <h3>💬 ${esc(state.adminNameOf(btn.dataset.a))} ↔ ${esc(state.adminNameOf(btn.dataset.b))}</h3>
+        <div style="max-height:55vh;overflow-y:auto;display:flex;flex-direction:column;gap:8px;margin-top:12px">
+          ${msgs.map((m) => `<div class="bubble ${m.sender_id === btn.dataset.a ? "them" : "me"}">
+            <b>${esc(state.adminNameOf(m.sender_id))}:</b> ${esc(m.body || "")}
+            ${m.media_url && m.media_type !== "audio" ? `<img class="chat-photo" src="${esc(m.media_url)}">` : ""}
+            <span class="time">${new Date(m.created_at).toLocaleString()}</span></div>`).join("") || "<p class='muted'>No messages.</p>"}
+        </div>
+        <div class="actions"><button class="btn-grey" id="adminViewClose">Close</button></div>`);
+      $("adminViewClose").onclick = closeModal;
+      return;
+    }
+    const labels = {
+      "del-report": "Delete this report?",
+      "del-chat": "Delete this whole chat for both people?",
+      "del-user": "Delete this user and their profile?",
+      "del-post": "Delete this post?",
+    };
+    const ok = await confirmModal(labels[action] || "Delete?", "This cannot be undone.", "Yes, delete");
+    if (!ok) return;
+    if (action === "del-report") await sb.from("reports").delete().eq("id", btn.dataset.id);
+    else if (action === "del-post") await sb.from("posts").delete().eq("id", btn.dataset.id);
+    else if (action === "del-user") await sb.from("profiles").delete().eq("id", btn.dataset.id);
+    else if (action === "del-chat") {
+      await sb.rpc("admin_delete_chat", { user_a: btn.dataset.a, user_b: btn.dataset.b });
+    }
+    toast("Deleted 🗑️");
+    await loadAdmin();
+    await refresh();
+  } catch (err) {
+    toast(err.message || "Could not delete. Try again.");
+  }
+});
+
 /* ---------- Invite friends ---------- */
 document.querySelectorAll(".invite-open").forEach((b) => { b.onclick = () => {
   const link = "https://freedatingzone.github.io/free-dating/";
@@ -2501,6 +2629,7 @@ function showOnly(viewId) {
 async function enterApp() {
   updateAlertBtn();
   startInboxAlerts();
+  $("adminNavBtn").classList.toggle("hidden", !isAdmin());
   if ("Notification" in window && Notification.permission === "granted") setupPushAlerts();
   showOnly("appView");
   switchTab("home");
