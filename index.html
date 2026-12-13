@@ -284,6 +284,11 @@
         <input id="signupEmail" type="email" autocomplete="email" placeholder="you@example.com" required>
         <label for="signupPassword">Password (at least 8 characters)</label>
         <div class="pw-wrap"><input id="signupPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Make a strong password" required><button type="button" class="pw-eye" data-pw="signupPassword" title="Show password">👁️</button></div>
+        <label for="signupGender">I am</label>
+        <select id="signupGender" required>
+          <option value="">Select</option><option>Male</option><option>Female</option>
+          <option>Transgender</option><option>Other</option><option>Prefer not to say</option>
+        </select>
         <label for="signupAge">Your age (18+ only)</label>
         <input id="signupAge" type="number" min="18" max="110" inputmode="numeric" placeholder="e.g. 25" required>
         <button class="btn-main" type="submit" id="signupSubmit">Create free account</button>
@@ -409,9 +414,17 @@
       <h2 class="section-title">My Profile 👤</h2>
       <p class="section-sub">This is how people see you.</p>
       <div class="card" style="margin-top:0">
-        <img id="editPhotoPreview" class="profile-photo-preview hidden" alt="Your profile photo">
-        <label for="editPhoto">Profile photo — you can crop it after choosing</label>
-        <input id="editPhoto" type="file" accept="image/*">
+        <div style="position:relative;width:120px;height:120px;margin:6px auto 14px">
+          <img id="editPhotoPreview" class="profile-photo-preview hidden" alt="Your profile photo" style="width:120px;height:120px;border-radius:50%;object-fit:cover">
+          <div id="editPhotoPlaceholder" style="width:120px;height:120px;border-radius:50%;background:linear-gradient(135deg,#e0245e,#f97316);color:#fff;display:flex;align-items:center;justify-content:center;font-size:44px;font-weight:800">?</div>
+          <button id="photoPlusBtn" type="button" title="Add or change photo" style="position:absolute;right:0;bottom:0;width:38px;height:38px;border-radius:50%;background:#25d366;color:#fff;border:3px solid #fff;font-size:24px;line-height:1;cursor:pointer">+</button>
+        </div>
+        <input id="editPhoto" type="file" accept="image/*" class="hidden">
+        <label for="editGender">I am</label>
+        <select id="editGender">
+          <option value="">Select</option><option>Male</option><option>Female</option>
+          <option>Transgender</option><option>Other</option><option>Prefer not to say</option>
+        </select>
         <label for="editName">Your name</label>
         <input id="editName" type="text" maxlength="60">
         <label for="editCity">City</label>
@@ -664,7 +677,7 @@ $("signupForm").addEventListener("submit", async (e) => {
       email, password,
       options: {
         emailRedirectTo: window.location.origin + window.location.pathname,
-        data: { name, age },
+        data: { name, age, gender: $("signupGender").value || null },
       },
     });
     if (error && /failed to fetch|network|load failed/i.test(error.message || "")) {
@@ -673,7 +686,7 @@ $("signupForm").addEventListener("submit", async (e) => {
         email, password,
         options: {
           emailRedirectTo: window.location.origin + window.location.pathname,
-          data: { name, age },
+          data: { name, age, gender: $("signupGender").value || null },
         },
       }));
     }
@@ -748,7 +761,7 @@ $("setupLogoutBtn").onclick = logout;
 /* ============================================================
    PROFILE SETUP + EDIT
    ============================================================ */
-async function saveProfile({ name, dob, city, bio, photoFile, isSetup }) {
+async function saveProfile({ name, dob, city, bio, photoFile, isSetup, gender }) {
   const age = ageFromDob(dob);
   if (!name) throw new Error("Please write your name.");
   if (isSetup && (age === null || age < 18)) throw new Error("You must be 18 or older to use DatingSpark.");
@@ -760,10 +773,17 @@ async function saveProfile({ name, dob, city, bio, photoFile, isSetup }) {
     photoUrl = await uploadMedia(photoFile);
   }
 
-  const row = { id: state.user.id, name, city: city || null, bio: bio || null, photo_url: photoUrl,
-    age: isSetup ? age : (state.myProfile ? state.myProfile.age : age) };
-
-  const { data, error } = await sb.from("profiles").upsert(row).select().single();
+  let data, error;
+  if (state.myProfile && !isSetup) {
+    ({ data, error } = await sb.from("profiles")
+      .update({ name, city: city || null, bio: bio || null, photo_url: photoUrl, gender: gender || null })
+      .eq("id", state.user.id).select().single());
+  } else {
+    const row = { id: state.user.id, name, city: city || null, bio: bio || null, photo_url: photoUrl,
+      gender: gender || null,
+      age: isSetup ? age : (state.myProfile ? state.myProfile.age : age) };
+    ({ data, error } = await sb.from("profiles").upsert(row).select().single());
+  }
   if (error) throw error;
 
   if (isSetup && dob) {
@@ -879,6 +899,14 @@ function pickProfilePhoto(inputId, previewId, stateKey) {
 
 $("setupPhoto").addEventListener("change", () => pickProfilePhoto("setupPhoto", "setupPhotoPreview", "croppedSetupPhoto"));
 $("editPhoto").addEventListener("change", () => pickProfilePhoto("editPhoto", "editPhotoPreview", "croppedEditPhoto"));
+$("photoPlusBtn").onclick = () => {
+  showModal(`<h3>Profile photo 📷</h3><div class="actions" style="flex-direction:column">
+    <button class="btn-soft" id="ppGallery">🖼️ Gallery — choose a photo</button>
+    <button class="btn-soft" id="ppCamera">📷 Camera — take a photo</button>
+    <button class="btn-soft" onclick="closeModal()">Cancel</button></div>`);
+  $("ppGallery").onclick = () => { closeModal(); $("editPhoto").removeAttribute("capture"); $("editPhoto").click(); };
+  $("ppCamera").onclick = () => { closeModal(); $("editPhoto").setAttribute("capture", "environment"); $("editPhoto").click(); };
+};
 
 $("setupSaveBtn").onclick = async () => {
   const btn = $("setupSaveBtn");
@@ -910,6 +938,7 @@ $("editSaveBtn").onclick = async () => {
       dob: null,
       city: $("editCity").value.trim(),
       bio: $("editBio").value.trim(),
+      gender: $("editGender").value,
       photoFile: state.croppedEditPhoto || null,
       isSetup: false,
     });
@@ -1079,6 +1108,9 @@ function fillEditForm() {
   $("editName").value = state.myProfile.name || "";
   $("editCity").value = state.myProfile.city || "";
   $("editBio").value = state.myProfile.bio || "";
+  $("editGender").value = state.myProfile.gender || "";
+  $("editPhotoPlaceholder").textContent = (state.myProfile.name || "?").charAt(0).toUpperCase();
+  $("editPhotoPlaceholder").style.display = state.myProfile.photo_url ? "none" : "flex";
   if (state.myProfile.photo_url && !state.croppedEditPhoto) {
     $("editPhotoPreview").src = state.myProfile.photo_url;
     $("editPhotoPreview").classList.remove("hidden");
@@ -3297,7 +3329,7 @@ async function handleSession(session) {
       const meta = session.user.user_metadata || {};
       if (meta.name) {
         const { data: created, error: createErr } = await sb.from("profiles")
-          .insert({ id: session.user.id, name: meta.name, age: meta.age || null })
+          .insert({ id: session.user.id, name: meta.name, age: meta.age || null, gender: meta.gender || null })
           .select().single();
         if (!createErr && created) {
           state.myProfile = created;
