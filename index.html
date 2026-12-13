@@ -1,0 +1,1726 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>DatingSpark — Meet, Chat, Connect</title>
+<meta name="description" content="DatingSpark is a free friendship and dating community for adults 18+. Make a profile, post photos and videos, send requests, and chat.">
+<meta name="theme-color" content="#e91e63">
+<style>
+  :root{
+    --pink:#e91e63; --pink-dark:#c2185b; --orange:#ff7043;
+    --bg:#fff7fa; --card:#ffffff; --text:#222; --muted:#777;
+    --border:#f3d7e2; --green:#2e9e5b; --red:#d32f2f; --radius:16px;
+  }
+  *{box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.45}
+  button{font-family:inherit;cursor:pointer;border:none;border-radius:999px;font-weight:600}
+  input,textarea,select{font-family:inherit;font-size:16px;width:100%;padding:12px 14px;border:1.5px solid var(--border);border-radius:12px;background:#fff;color:var(--text)}
+  input:focus,textarea:focus,select:focus{outline:2px solid var(--pink);border-color:transparent}
+  label{font-size:14px;font-weight:600;display:block;margin:14px 0 6px}
+  .hidden{display:none!important}
+  .muted{color:var(--muted);font-size:14px}
+  .center{text-align:center}
+
+  /* ---------- Header ---------- */
+  header{position:sticky;top:0;z-index:50;background:linear-gradient(90deg,var(--pink),var(--orange));color:#fff;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 2px 10px rgba(233,30,99,.25)}
+  .logo{font-size:24px;font-weight:800;letter-spacing:.3px}
+  .logo span{opacity:.85;font-weight:600}
+  .header-btn{background:rgba(255,255,255,.2);color:#fff;padding:8px 16px;font-size:14px}
+
+  main{max-width:640px;margin:0 auto;padding:18px 14px 130px}
+
+  /* ---------- Landing / Auth ---------- */
+  .hero{text-align:center;padding:34px 10px 8px}
+  .hero h1{font-size:34px;line-height:1.15;background:linear-gradient(90deg,var(--pink),var(--orange));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero p{color:var(--muted);margin-top:10px;font-size:16px}
+  .hero .badges{margin-top:16px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+  .badge{background:#fff;border:1px solid var(--border);border-radius:999px;padding:6px 14px;font-size:13px;font-weight:600;color:var(--pink-dark)}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:20px;margin-top:18px;box-shadow:0 4px 18px rgba(233,30,99,.06)}
+  .tabs-auth{display:flex;background:#fdeef4;border-radius:999px;padding:4px;margin-bottom:8px}
+  .tabs-auth button{flex:1;padding:10px;background:transparent;color:var(--muted);font-size:15px}
+  .tabs-auth button.active{background:var(--pink);color:#fff}
+  .btn-main{width:100%;padding:14px;background:linear-gradient(90deg,var(--pink),var(--orange));color:#fff;font-size:16px;margin-top:18px}
+  .btn-main:disabled{opacity:.55;cursor:wait}
+  .check-row{display:flex;gap:10px;align-items:flex-start;margin-top:16px;font-size:14px}
+  .check-row input{width:20px;height:20px;flex:0 0 auto;margin-top:1px;accent-color:var(--pink)}
+  .notice{background:#fff8e1;border:1px solid #ffe082;border-radius:12px;padding:14px;margin-top:16px;font-size:14px}
+  .notice.good{background:#e8f7ee;border-color:#a5d6b8}
+  .link-btn{background:none;color:var(--pink-dark);font-size:14px;padding:6px 0;text-decoration:underline}
+  .safety{margin-top:22px;font-size:13px;color:var(--muted);text-align:center;padding:0 8px}
+
+  /* ---------- App / feed ---------- */
+  .section-title{font-size:22px;font-weight:800;margin:6px 2px 4px}
+  .section-sub{color:var(--muted);font-size:14px;margin:0 2px 14px}
+  .post-box textarea{resize:vertical;min-height:64px}
+  .post-actions{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+  .btn-soft{background:#fdeef4;color:var(--pink-dark);padding:11px 18px;font-size:14px}
+  .btn-primary{background:linear-gradient(90deg,var(--pink),var(--orange));color:#fff;padding:11px 22px;font-size:14px}
+  .btn-outline{background:#fff;border:1.5px solid var(--pink);color:var(--pink-dark);padding:10px 18px;font-size:14px}
+  .btn-grey{background:#f1f1f1;color:#555;padding:11px 18px;font-size:14px}
+  .btn-danger{background:#fdecec;color:var(--red);padding:11px 18px;font-size:14px}
+  .btn-green{background:var(--green);color:#fff;padding:11px 18px;font-size:14px}
+  button:disabled{opacity:.55;cursor:wait}
+  .file-preview{margin-top:12px}
+  .file-preview img,.file-preview video{width:100%;max-height:320px;object-fit:cover;border-radius:12px}
+  .limit-note{font-size:12.5px;color:var(--muted);margin-top:10px}
+
+  .post{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-top:16px;box-shadow:0 4px 18px rgba(233,30,99,.05)}
+  .person-head{display:flex;align-items:center;gap:12px}
+  .avatar{width:52px;height:52px;border-radius:50%;object-fit:cover;background:linear-gradient(135deg,var(--pink),var(--orange));color:#fff;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;flex:0 0 auto;overflow:hidden}
+  .avatar img{width:100%;height:100%;object-fit:cover}
+  .person-name{font-weight:800;font-size:16px}
+  .person-meta{color:var(--muted);font-size:13px}
+  .post-caption{margin-top:12px;white-space:pre-wrap;word-break:break-word}
+  .post-media{margin-top:12px;width:100%;border-radius:12px;max-height:520px;object-fit:cover;background:#000}
+  video.post-media{object-fit:contain}
+  .post-foot{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;align-items:center}
+  .icon-btn{background:#f7f7f7;color:#444;padding:9px 16px;font-size:14px}
+  .icon-btn.liked{background:#fdeef4;color:var(--pink-dark)}
+  .comments{margin-top:14px;border-top:1px solid #f5e3ec;padding-top:12px}
+  .comment{font-size:14px;margin-bottom:8px;word-break:break-word}
+  .comment b{color:var(--pink-dark)}
+  .comment-row{display:flex;gap:8px;margin-top:10px}
+  .comment-row input{flex:1}
+  .comment-row button{flex:0 0 auto}
+
+  /* ---------- Discover / people ---------- */
+  .person-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:18px;margin-top:16px;box-shadow:0 4px 18px rgba(233,30,99,.05)}
+  .person-card .bio{margin-top:10px;color:#444;font-size:14.5px;white-space:pre-wrap;word-break:break-word}
+  .big-actions{display:flex;gap:10px;margin-top:16px}
+  .big-actions button{flex:1;padding:14px 8px;font-size:15px}
+  .small-actions{display:flex;gap:14px;margin-top:12px}
+  .small-actions button{background:none;color:var(--muted);font-size:13px;padding:2px 0;text-decoration:underline;border-radius:0}
+  .search-row{margin-bottom:4px}
+
+  /* ---------- Requests / chat list ---------- */
+  .row-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;margin-top:12px;display:flex;align-items:center;gap:12px}
+  .row-card .grow{flex:1;min-width:0}
+  .row-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+  .empty{text-align:center;padding:44px 20px;color:var(--muted)}
+  .empty .big{font-size:44px;display:block;margin-bottom:10px}
+  .empty h3{color:var(--text);margin-bottom:6px}
+
+  /* ---------- Chat ---------- */
+  .chat-panel{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);margin-top:14px;display:flex;flex-direction:column;height:62vh;min-height:420px;overflow:hidden}
+  .chat-head{padding:12px 16px;border-bottom:1px solid #f5e3ec;display:flex;align-items:center;gap:12px}
+  .chat-head .avatar{width:42px;height:42px;font-size:18px}
+  .messages{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:8px;background:#fffafc}
+  .bubble{max-width:78%;padding:10px 14px;border-radius:18px;font-size:15px;word-break:break-word;white-space:pre-wrap}
+  .bubble.me{align-self:flex-end;background:linear-gradient(90deg,var(--pink),var(--orange));color:#fff;border-bottom-right-radius:6px}
+  .bubble.them{align-self:flex-start;background:#f1f1f4;color:var(--text);border-bottom-left-radius:6px}
+  .bubble .time{display:block;font-size:10.5px;opacity:.75;margin-top:4px;text-align:right}
+  .chat-input{display:flex;gap:8px;padding:12px;border-top:1px solid #f5e3ec}
+  .chat-input input{flex:1}
+  .chat-input button{flex:0 0 auto}
+
+  /* ---------- Bottom nav ---------- */
+  nav.bottom{position:fixed;left:10px;right:10px;bottom:12px;z-index:50;background:#fff;border:1px solid var(--border);border-radius:20px;box-shadow:0 6px 24px rgba(0,0,0,.14);display:flex;padding-bottom:env(safe-area-inset-bottom)}
+  nav.bottom button{flex:1;background:none;border-radius:0;padding:10px 2px 8px;font-size:12px;color:var(--muted);position:relative}
+  nav.bottom button .ic{display:block;font-size:21px;line-height:1.2}
+  nav.bottom button.active{color:var(--pink-dark)}
+  .nav-badge{position:absolute;top:4px;right:calc(50% - 22px);background:var(--pink);color:#fff;font-size:11px;font-weight:800;min-width:19px;height:19px;border-radius:999px;display:flex;align-items:center;justify-content:center;padding:0 5px}
+
+  /* ---------- Toast & modal ---------- */
+  #toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%) translateY(20px);background:#222;color:#fff;padding:12px 20px;border-radius:999px;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:200;max-width:92vw;text-align:center}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:150;display:flex;align-items:flex-end;justify-content:center}
+  .modal{background:#fff;border-radius:20px 20px 0 0;padding:22px;width:100%;max-width:560px;max-height:88vh;overflow-y:auto}
+  @media(min-width:640px){.modal-bg{align-items:center}.modal{border-radius:20px}}
+  .modal h3{font-size:19px;margin-bottom:8px}
+  .modal .actions{display:flex;gap:10px;margin-top:18px}
+  .modal .actions button{flex:1;padding:13px}
+  .profile-photo-preview{width:110px;height:110px;border-radius:50%;object-fit:cover;display:block;margin:6px auto;background:#fdeef4}
+  .crop-box{position:relative;width:min(300px,86vw);aspect-ratio:1;margin:14px auto;border-radius:50%;overflow:hidden;background:#222;touch-action:none;cursor:grab;box-shadow:0 0 0 3px var(--pink)}
+  .crop-box img{position:absolute;left:0;top:0;max-width:none;user-select:none;-webkit-user-drag:none;pointer-events:none}
+  .crop-zoom{width:min(300px,86vw);margin:6px auto;display:block}
+  .bubble img.chat-photo{max-width:220px;width:100%;border-radius:12px;display:block}
+  .view-once-btn{background:rgba(255,255,255,.25);border:1.5px dashed currentColor;color:inherit;border-radius:12px;padding:10px 14px;font-weight:700;cursor:pointer}
+  .once-img{width:100%;max-height:70vh;object-fit:contain;border-radius:14px;background:#000}
+  .private-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+  .private-grid .pp{position:relative}
+  .private-grid img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;display:block;background:#fdeef4}
+  .private-grid .pp button{position:absolute;top:4px;right:4px;background:rgba(0,0,0,.65);color:#fff;border:0;border-radius:999px;width:28px;height:28px;cursor:pointer}
+  .chat-banner{margin:10px 12px 0;padding:12px 14px;border-radius:14px;background:#fff4f8;border:1px solid #f5c6da;font-size:14px;line-height:1.45}
+  .chat-banner button{margin-top:8px;width:100%;padding:11px}
+  .danger-zone{border-color:#f5c6c6}
+  footer{max-width:640px;margin:0 auto;padding:0 18px 30px;text-align:center;color:var(--muted);font-size:12.5px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Dating<span>Spark</span> 💖</div>
+  <button class="header-btn hidden" id="logoutBtnTop">Log out</button>
+</header>
+
+<main>
+  <!-- ============ LANDING / LOGIN / SIGNUP ============ -->
+  <section id="authView">
+    <div class="hero">
+      <h1>Meet new people.<br>Chat. Connect. 💬</h1>
+      <p>A free and friendly place for adults to make friends and find a spark.</p>
+      <div class="badges">
+        <span class="badge">🔞 Adults 18+ only</span>
+        <span class="badge">🆓 100% free</span>
+        <span class="badge">📸 Photos &amp; videos</span>
+        <span class="badge">💬 Easy chat</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="tabs-auth">
+        <button id="tabLogin" class="active">Log in</button>
+        <button id="tabSignup">Sign up</button>
+      </div>
+
+      <!-- Login -->
+      <form id="loginForm">
+        <label for="loginEmail">Email</label>
+        <input id="loginEmail" type="email" autocomplete="email" placeholder="you@example.com" required>
+        <label for="loginPassword">Password</label>
+        <input id="loginPassword" type="password" autocomplete="current-password" placeholder="Your password" required>
+        <button class="btn-main" type="submit" id="loginSubmit">Log in</button>
+        <div class="center"><button type="button" class="link-btn" id="forgotBtn">Forgot password?</button></div>
+      </form>
+
+      <!-- Signup -->
+      <form id="signupForm" class="hidden">
+        <label for="signupName">Your name</label>
+        <input id="signupName" type="text" autocomplete="name" maxlength="60" placeholder="e.g. Ali" required>
+        <label for="signupDob">Date of birth (you must be 18 or older)</label>
+        <input id="signupDob" type="date" required>
+        <label for="signupCity">City</label>
+        <input id="signupCity" type="text" maxlength="60" placeholder="e.g. Dubai">
+        <label for="signupEmail">Email</label>
+        <input id="signupEmail" type="email" autocomplete="email" placeholder="you@example.com" required>
+        <label for="signupPassword">Password (at least 8 characters)</label>
+        <input id="signupPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Make a strong password" required>
+        <div class="check-row">
+          <input type="checkbox" id="ageConfirm">
+          <span>I confirm I am <b>18 years old or older</b> and I will be kind and respectful to everyone.</span>
+        </div>
+        <button class="btn-main" type="submit" id="signupSubmit">Create free account</button>
+      </form>
+
+      <div id="authNotice" class="notice hidden"></div>
+    </div>
+
+    <p class="safety">
+      🔒 Stay safe: never send money to anyone you meet online. Meet in a public place first.
+      Report and block anyone who makes you uncomfortable.
+    </p>
+  </section>
+
+  <!-- ============ PROFILE SETUP (first login) ============ -->
+  <section id="setupView" class="hidden">
+    <div class="card">
+      <h2 class="section-title">Make your profile ✨</h2>
+      <p class="section-sub">Tell people a little about you. You can change this later.</p>
+      <img id="setupPhotoPreview" class="profile-photo-preview hidden" alt="Your profile photo">
+      <label for="setupPhoto">Profile photo (optional) — you can crop it after choosing</label>
+      <input id="setupPhoto" type="file" accept="image/*">
+      <label for="setupName">Your name</label>
+      <input id="setupName" type="text" maxlength="60" required>
+      <label for="setupDob">Date of birth (18+ only)</label>
+      <input id="setupDob" type="date" required>
+      <label for="setupCity">City</label>
+      <input id="setupCity" type="text" maxlength="60" placeholder="e.g. Dubai">
+      <label for="setupBio">About me</label>
+      <textarea id="setupBio" maxlength="500" rows="3" placeholder="I like music, travel and good coffee..."></textarea>
+      <button class="btn-main" id="setupSaveBtn">Save profile and start</button>
+      <div class="center"><button class="link-btn" id="setupLogoutBtn">Log out</button></div>
+    </div>
+  </section>
+
+  <!-- ============ APP ============ -->
+  <section id="appView" class="hidden">
+
+    <!-- HOME -->
+    <div id="tab-home" class="tab-page">
+      <h2 class="section-title">Home 🏠</h2>
+      <p class="section-sub">See new posts from people.</p>
+      <div class="card post-box" style="margin-top:0">
+        <textarea id="postCaption" maxlength="1000" placeholder="Write something nice..."></textarea>
+        <div class="file-preview hidden" id="postPreview"></div>
+        <div class="post-actions">
+          <button class="btn-soft" id="addPhotoBtn">📷 Photo</button>
+          <button class="btn-soft" id="addVideoBtn">🎥 Video</button>
+          <button class="btn-primary" id="publishBtn" style="margin-left:auto">Post</button>
+        </div>
+        <input type="file" id="postPhotoInput" accept="image/*" class="hidden">
+        <input type="file" id="postVideoInput" accept="video/*" class="hidden">
+        <p class="limit-note">Free space is small, please keep files light: photo max 5MB, video max 25MB. Short videos are best.</p>
+      </div>
+      <div id="feedList"></div>
+    </div>
+
+    <!-- DISCOVER -->
+    <div id="tab-discover" class="tab-page hidden">
+      <h2 class="section-title">Discover 🔍</h2>
+      <p class="section-sub">Send a request. When they accept, you can chat.</p>
+      <div class="search-row"><input id="discoverSearch" type="search" placeholder="Search by name or city..."></div>
+      <div id="discoverList"></div>
+    </div>
+
+    <!-- REQUESTS -->
+    <div id="tab-requests" class="tab-page hidden">
+      <h2 class="section-title">Requests 💌</h2>
+      <p class="section-sub">People who want to connect with you.</p>
+      <h3 style="margin-top:14px">New requests for you</h3>
+      <div id="incomingList"></div>
+      <h3 style="margin-top:24px">Requests you sent</h3>
+      <div id="outgoingList"></div>
+      <h3 style="margin-top:24px">🔒 Private photo requests for you</h3>
+      <p class="section-sub">Only people you accept can see your private photos.</p>
+      <div id="ppIncomingList"></div>
+      <h3 style="margin-top:24px">🔒 Private photo requests you sent</h3>
+      <div id="ppOutgoingList"></div>
+    </div>
+
+    <!-- CHAT -->
+    <div id="tab-chat" class="tab-page hidden">
+      <h2 class="section-title">Chat 💬</h2>
+      <p class="section-sub">You can send 4 direct messages to anyone. Follow each other to chat without limit.</p>
+      <div id="chatList"></div>
+      <div id="chatPanel" class="chat-panel hidden">
+        <div class="chat-head">
+          <button class="icon-btn" id="chatBackBtn">←</button>
+          <div class="avatar" id="chatAvatar">?</div>
+          <div>
+            <div class="person-name" id="chatName">Chat</div>
+            <div class="person-meta" id="chatMeta"></div>
+          </div>
+        </div>
+        <div id="chatBanner" class="chat-banner hidden"></div>
+        <div class="messages" id="messagesBox"></div>
+        <form class="chat-input" id="chatForm">
+          <button class="btn-soft" type="button" id="chatPhotoBtn" title="Send a photo">📷</button>
+          <input id="chatText" type="text" maxlength="2000" placeholder="Write a message..." autocomplete="off">
+          <button class="btn-primary" type="submit">Send</button>
+        </form>
+        <input type="file" id="chatPhotoInput" accept="image/*" class="hidden">
+      </div>
+    </div>
+
+    <!-- PROFILE -->
+    <div id="tab-profile" class="tab-page hidden">
+      <h2 class="section-title">My Profile 👤</h2>
+      <p class="section-sub">This is how people see you.</p>
+      <div class="card" style="margin-top:0">
+        <img id="editPhotoPreview" class="profile-photo-preview hidden" alt="Your profile photo">
+        <label for="editPhoto">Profile photo — you can crop it after choosing</label>
+        <input id="editPhoto" type="file" accept="image/*">
+        <label for="editName">Your name</label>
+        <input id="editName" type="text" maxlength="60">
+        <label for="editCity">City</label>
+        <input id="editCity" type="text" maxlength="60">
+        <label for="editBio">About me</label>
+        <textarea id="editBio" maxlength="500" rows="3"></textarea>
+        <button class="btn-main" id="editSaveBtn">Save changes</button>
+      </div>
+      <div class="card">
+        <h3>🔒 My private photos</h3>
+        <p class="muted" style="margin:8px 0">These photos are locked. Nobody can see them unless they send you a private photo request and you accept it.</p>
+        <label for="privatePhotoInput">Add a private photo (max 5MB)</label>
+        <input id="privatePhotoInput" type="file" accept="image/*">
+        <div id="myPrivateGrid" class="private-grid"></div>
+      </div>
+      <div class="card">
+        <h3>Account</h3>
+        <p class="muted" id="accountEmail" style="margin:8px 0 14px"></p>
+        <button class="btn-grey" id="logoutBtn" style="width:100%;padding:13px">Log out</button>
+      </div>
+      <div class="card danger-zone">
+        <h3>Delete my data</h3>
+        <p class="muted" style="margin:8px 0 14px">This deletes your profile, posts, requests, messages and photos/videos. This cannot be undone.</p>
+        <button class="btn-danger" id="deleteDataBtn" style="width:100%;padding:13px">Delete all my data</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  DatingSpark is free and for adults 18+ only. Be kind. Never send money to people you meet online.<br>
+  <button class="link-btn" id="rulesBtn">Community rules &amp; safety</button>
+</footer>
+
+<nav class="bottom hidden" id="bottomNav">
+  <button data-tab="home" class="active"><span class="ic">🏠</span>Home</button>
+  <button data-tab="discover"><span class="ic">🔍</span>Discover</button>
+  <button data-tab="requests"><span class="ic">💌</span>Requests<span class="nav-badge hidden" id="reqBadge">0</span></button>
+  <button data-tab="chat"><span class="ic">💬</span>Chat</button>
+  <button data-tab="profile"><span class="ic">👤</span>Profile</button>
+</nav>
+
+<div id="toast"></div>
+<div id="modalRoot"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+"use strict";
+/* ============================================================
+   DatingSpark config
+   The publishable key below is made to be public in website
+   code. Row Level Security in Supabase protects the data.
+   NEVER put a secret key in this file.
+   ============================================================ */
+const SUPABASE_URL = "https://yglvhwkofyxiwkvnwkco.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_Y-nsnsSNJe2z9CfPhnBh7w_89nPmiuW";
+
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024;    // 5MB
+const MAX_VIDEO_BYTES = 25 * 1024 * 1024;   // 25MB
+
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+/* ---------------- State ---------------- */
+const state = {
+  user: null,
+  myProfile: null,
+  profiles: [],          // other people
+  posts: [],
+  myLikes: new Set(),
+  requests: [],          // requests involving me
+  blockedIds: new Set(), // people I blocked
+  activeChatId: null,    // other person's id
+  chatChannel: null,
+  chatPollTimer: null,
+  pendingPostFile: null, // {file, type: 'photo'|'video'}
+  croppedSetupPhoto: null,
+  croppedEditPhoto: null,
+  privateRequests: [],   // private photo requests involving me
+  myPrivatePhotos: [],   // my locked photos
+  directPartners: new Set(), // people I exchanged direct messages with
+};
+
+/* ---------------- Small helpers ---------------- */
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+let toastTimer = null;
+function toast(msg) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 3400);
+}
+
+function ageFromDob(dobStr) {
+  const dob = new Date(dobStr + "T00:00:00");
+  if (isNaN(dob)) return null;
+  const now = new Date();
+  let age = now.getFullYear() - dob.getFullYear();
+  const m = now.getMonth() - dob.getMonth();
+  if (m < 0 || (m === 0 && now.getDate() < dob.getDate())) age--;
+  return age;
+}
+
+function timeAgo(iso) {
+  const s = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
+  if (s < 60) return "just now";
+  if (s < 3600) return Math.floor(s / 60) + " min ago";
+  if (s < 86400) return Math.floor(s / 3600) + " hr ago";
+  if (s < 86400 * 7) return Math.floor(s / 86400) + " days ago";
+  return new Date(iso).toLocaleDateString();
+}
+
+function avatarHtml(profile, sizeClass) {
+  if (profile && profile.photo_url) {
+    return `<div class="avatar ${sizeClass || ""}"><img src="${esc(profile.photo_url)}" alt=""></div>`;
+  }
+  const letter = esc(((profile && profile.name) || "?").trim().charAt(0).toUpperCase() || "?");
+  return `<div class="avatar ${sizeClass || ""}">${letter}</div>`;
+}
+
+function profileById(id) {
+  if (state.myProfile && state.myProfile.id === id) return state.myProfile;
+  return state.profiles.find((p) => p.id === id) || null;
+}
+
+function showModal(html) {
+  $("modalRoot").innerHTML = `<div class="modal-bg" id="modalBg"><div class="modal">${html}</div></div>`;
+  $("modalBg").addEventListener("click", (e) => { if (e.target.id === "modalBg") closeModal(); });
+}
+function closeModal() { $("modalRoot").innerHTML = ""; }
+
+function confirmModal(title, text, yesLabel) {
+  return new Promise((resolve) => {
+    showModal(`<h3>${esc(title)}</h3><p class="muted">${esc(text)}</p>
+      <div class="actions">
+        <button class="btn-grey" id="modalNo">Cancel</button>
+        <button class="btn-primary" id="modalYes">${esc(yesLabel)}</button>
+      </div>`);
+    $("modalNo").onclick = () => { closeModal(); resolve(false); };
+    $("modalYes").onclick = () => { closeModal(); resolve(true); };
+  });
+}
+
+/* Relationship between me and another person */
+function relationshipWith(otherId) {
+  const r = state.requests.find((x) =>
+    (x.from_user === state.user.id && x.to_user === otherId) ||
+    (x.from_user === otherId && x.to_user === state.user.id));
+  if (!r) return { kind: "none", request: null };
+  if (r.status === "accepted") return { kind: "matched", request: r };
+  if (r.status === "pending" && r.from_user === state.user.id) return { kind: "sent", request: r };
+  if (r.status === "pending") return { kind: "incoming", request: r };
+  return { kind: "declined", request: r };
+}
+
+/* ---------------- File upload ---------------- */
+function checkFile(file, type) {
+  if (!file) return "Please choose a file first.";
+  if (type === "photo") {
+    if (!file.type.startsWith("image/")) return "That file is not a photo.";
+    if (file.size > MAX_PHOTO_BYTES) return "Photo is too big. Max size is 5MB. Please choose a smaller photo.";
+  } else {
+    if (!file.type.startsWith("video/")) return "That file is not a video.";
+    if (file.size > MAX_VIDEO_BYTES) return "Video is too big. Max size is 25MB. Please choose a shorter video.";
+  }
+  return null;
+}
+
+async function uploadMedia(file) {
+  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-60);
+  const path = `${state.user.id}/${Date.now()}-${safeName}`;
+  const { error } = await sb.storage.from("media").upload(path, file, { upsert: false });
+  if (error) throw error;
+  const { data } = sb.storage.from("media").getPublicUrl(path);
+  return data.publicUrl;
+}
+
+/* ============================================================
+   AUTH
+   ============================================================ */
+function setAuthTab(which) {
+  $("tabLogin").classList.toggle("active", which === "login");
+  $("tabSignup").classList.toggle("active", which === "signup");
+  $("loginForm").classList.toggle("hidden", which !== "login");
+  $("signupForm").classList.toggle("hidden", which !== "signup");
+}
+$("tabLogin").onclick = () => setAuthTab("login");
+$("tabSignup").onclick = () => setAuthTab("signup");
+
+function authNotice(msg, good) {
+  const n = $("authNotice");
+  n.textContent = msg;
+  n.classList.remove("hidden");
+  n.classList.toggle("good", !!good);
+}
+
+/* Block under-18 in the date picker too */
+(function limitDobPickers() {
+  const d = new Date();
+  d.setFullYear(d.getFullYear() - 18);
+  const max = d.toISOString().slice(0, 10);
+  $("signupDob").max = max;
+  $("setupDob").max = max;
+})();
+
+$("signupForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const name = $("signupName").value.trim();
+  const dob = $("signupDob").value;
+  const city = $("signupCity").value.trim();
+  const email = $("signupEmail").value.trim();
+  const password = $("signupPassword").value;
+
+  const age = ageFromDob(dob);
+  if (!name) return authNotice("Please write your name.");
+  if (age === null || age < 18) return authNotice("Sorry, DatingSpark is only for adults. You must be 18 or older to join.");
+  if (age > 110) return authNotice("Please check your date of birth.");
+  if (!$("ageConfirm").checked) return authNotice("Please tick the box to confirm you are 18 or older.");
+
+  const btn = $("signupSubmit");
+  btn.disabled = true; btn.textContent = "Creating account...";
+  try {
+    const { data, error } = await sb.auth.signUp({
+      email, password,
+      options: {
+        emailRedirectTo: window.location.origin + window.location.pathname,
+        data: { name, dob, city },
+      },
+    });
+    if (error) throw error;
+    if (data.session) {
+      /* Email confirmation off: logged in straight away */
+      toast("Welcome to DatingSpark! 🎉");
+    } else {
+      /* Confirm email is ON: no session yet */
+      setAuthTab("login");
+      $("loginEmail").value = email;
+      authNotice("Almost done! 📧 We sent a confirmation email to " + email +
+        ". Please open your email, click the confirm link, then come back here and log in. Check spam/junk if you do not see it.", true);
+    }
+  } catch (err) {
+    authNotice(friendlyAuthError(err));
+  } finally {
+    btn.disabled = false; btn.textContent = "Create free account";
+  }
+});
+
+$("loginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const email = $("loginEmail").value.trim();
+  const password = $("loginPassword").value;
+  const btn = $("loginSubmit");
+  btn.disabled = true; btn.textContent = "Logging in...";
+  try {
+    const { error } = await sb.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+    $("authNotice").classList.add("hidden");
+  } catch (err) {
+    authNotice(friendlyAuthError(err));
+  } finally {
+    btn.disabled = false; btn.textContent = "Log in";
+  }
+});
+
+$("forgotBtn").onclick = async () => {
+  const email = $("loginEmail").value.trim();
+  if (!email) return authNotice("Write your email above first, then tap Forgot password.");
+  const { error } = await sb.auth.resetPasswordForEmail(email, {
+    redirectTo: window.location.origin + window.location.pathname,
+  });
+  if (error) authNotice(friendlyAuthError(error));
+  else authNotice("We sent a password reset email to " + email + ". Please check your inbox and spam folder.", true);
+};
+
+function friendlyAuthError(err) {
+  const m = (err && err.message) || "Something went wrong. Please try again.";
+  if (/email not confirmed/i.test(m)) return "Please confirm your email first. Open the confirmation email we sent you, click the link, then log in.";
+  if (/invalid login credentials/i.test(m)) return "Email or password is wrong. Please check and try again.";
+  if (/already registered|already exists/i.test(m)) return "This email already has an account. Please log in instead.";
+  if (/password/i.test(m) && /short|least/i.test(m)) return "Password is too short. Use at least 8 characters.";
+  if (/rate limit|too many/i.test(m)) return "Too many tries. Please wait a few minutes and try again.";
+  return m;
+}
+
+async function logout() {
+  stopChatRealtime();
+  await sb.auth.signOut();
+}
+$("logoutBtn").onclick = logout;
+$("logoutBtnTop").onclick = logout;
+$("setupLogoutBtn").onclick = logout;
+
+/* ============================================================
+   PROFILE SETUP + EDIT
+   ============================================================ */
+async function saveProfile({ name, dob, city, bio, photoFile, isSetup }) {
+  const age = ageFromDob(dob);
+  if (!name) throw new Error("Please write your name.");
+  if (isSetup && (age === null || age < 18)) throw new Error("You must be 18 or older to use DatingSpark.");
+
+  let photoUrl = state.myProfile ? state.myProfile.photo_url : null;
+  if (photoFile) {
+    const problem = checkFile(photoFile, "photo");
+    if (problem) throw new Error(problem);
+    photoUrl = await uploadMedia(photoFile);
+  }
+
+  const row = { id: state.user.id, name, city: city || null, bio: bio || null, photo_url: photoUrl };
+  if (isSetup) row.age = age;
+
+  const { data, error } = await sb.from("profiles").upsert(row).select().single();
+  if (error) throw error;
+
+  if (isSetup && dob) {
+    /* Date of birth is private: only you can see it (see schema). */
+    await sb.from("profile_private").upsert({ user_id: state.user.id, dob });
+  }
+  state.myProfile = data;
+  return data;
+}
+
+
+/* ============================================================
+   PROFILE PHOTO CROPPER
+   Choose a photo -> drag to move, slide to zoom -> the round
+   part inside the circle is saved as your profile photo.
+   ============================================================ */
+function openPhotoCropper(file, onDone, onCancel) {
+  const url = URL.createObjectURL(file);
+  showModal(`
+    <h3>Crop your photo ✂️</h3>
+    <p class="muted">Drag the photo to move it. Use the slider to zoom in or out. Only the round part will be your profile photo.</p>
+    <div class="crop-box" id="cropBox"><img id="cropImg" alt=""></div>
+    <label for="cropZoom" style="text-align:center">Zoom</label>
+    <input class="crop-zoom" id="cropZoom" type="range" min="1" max="3" step="0.01" value="1">
+    <div class="actions">
+      <button class="btn-grey" id="cropCancel">Cancel</button>
+      <button class="btn-primary" id="cropUse">Use this photo</button>
+    </div>`);
+  const box = $("cropBox"), img = $("cropImg"), zoom = $("cropZoom");
+  let natW = 0, natH = 0, scale = 1, offX = 0, offY = 0;
+  function layout() {
+    const size = box.clientWidth;
+    const base = Math.max(size / natW, size / natH);
+    scale = base * parseFloat(zoom.value);
+    const w = natW * scale, h = natH * scale;
+    offX = Math.min(0, Math.max(size - w, offX));
+    offY = Math.min(0, Math.max(size - h, offY));
+    img.style.width = w + "px"; img.style.height = h + "px";
+    img.style.transform = `translate(${offX}px, ${offY}px)`;
+  }
+  img.onload = () => {
+    natW = img.naturalWidth; natH = img.naturalHeight;
+    const size = box.clientWidth;
+    const base = Math.max(size / natW, size / natH);
+    offX = (size - natW * base) / 2; offY = (size - natH * base) / 2;
+    layout();
+  };
+  img.src = url;
+  zoom.addEventListener("input", layout);
+  let dragging = false, startX = 0, startY = 0, startOffX = 0, startOffY = 0;
+  box.addEventListener("pointerdown", (e) => {
+    dragging = true; startX = e.clientX; startY = e.clientY;
+    startOffX = offX; startOffY = offY;
+    box.setPointerCapture(e.pointerId);
+  });
+  box.addEventListener("pointermove", (e) => {
+    if (!dragging) return;
+    offX = startOffX + (e.clientX - startX);
+    offY = startOffY + (e.clientY - startY);
+    layout();
+  });
+  box.addEventListener("pointerup", () => { dragging = false; });
+  box.addEventListener("pointercancel", () => { dragging = false; });
+  $("cropCancel").onclick = () => { closeModal(); URL.revokeObjectURL(url); if (onCancel) onCancel(); };
+  $("cropUse").onclick = () => {
+    const size = box.clientWidth;
+    const out = 512;
+    const canvas = document.createElement("canvas");
+    canvas.width = out; canvas.height = out;
+    const ctx = canvas.getContext("2d");
+    const srcSize = size / scale;
+    ctx.drawImage(img, -offX / scale, -offY / scale, srcSize, srcSize, 0, 0, out, out);
+    canvas.toBlob((blob) => {
+      closeModal(); URL.revokeObjectURL(url);
+      if (!blob) { toast("Could not crop the photo. Please try again."); if (onCancel) onCancel(); return; }
+      onDone(new File([blob], "profile-photo.jpg", { type: "image/jpeg" }));
+    }, "image/jpeg", 0.9);
+  };
+}
+
+function pickProfilePhoto(inputId, previewId, stateKey) {
+  const input = $(inputId);
+  const f = input.files[0];
+  if (!f) return;
+  const problem = checkFile(f, "photo");
+  if (problem) { toast(problem); input.value = ""; return; }
+  openPhotoCropper(f, (cropped) => {
+    state[stateKey] = cropped;
+    const prev = $(previewId);
+    prev.src = URL.createObjectURL(cropped);
+    prev.classList.remove("hidden");
+    toast("Photo cropped ✅ Now save your profile.");
+  }, () => { input.value = ""; });
+}
+
+$("setupPhoto").addEventListener("change", () => pickProfilePhoto("setupPhoto", "setupPhotoPreview", "croppedSetupPhoto"));
+$("editPhoto").addEventListener("change", () => pickProfilePhoto("editPhoto", "editPhotoPreview", "croppedEditPhoto"));
+
+$("setupSaveBtn").onclick = async () => {
+  const btn = $("setupSaveBtn");
+  btn.disabled = true; btn.textContent = "Saving...";
+  try {
+    await saveProfile({
+      name: $("setupName").value.trim(),
+      dob: $("setupDob").value,
+      city: $("setupCity").value.trim(),
+      bio: $("setupBio").value.trim(),
+      photoFile: state.croppedSetupPhoto || null,
+      isSetup: true,
+    });
+    toast("Profile saved. Welcome! 🎉");
+    await enterApp();
+  } catch (err) {
+    toast(err.message || "Could not save profile.");
+  } finally {
+    btn.disabled = false; btn.textContent = "Save profile and start";
+  }
+};
+
+$("editSaveBtn").onclick = async () => {
+  const btn = $("editSaveBtn");
+  btn.disabled = true; btn.textContent = "Saving...";
+  try {
+    await saveProfile({
+      name: $("editName").value.trim(),
+      dob: null,
+      city: $("editCity").value.trim(),
+      bio: $("editBio").value.trim(),
+      photoFile: state.croppedEditPhoto || null,
+      isSetup: false,
+    });
+    toast("Profile updated ✅");
+    renderAll();
+  } catch (err) {
+    toast(err.message || "Could not save changes.");
+  } finally {
+    btn.disabled = false; btn.textContent = "Save changes";
+  }
+};
+
+$("deleteDataBtn").onclick = async () => {
+  const ok = await confirmModal("Delete all my data?",
+    "Your profile, posts, requests, messages and uploaded photos/videos will be deleted. This cannot be undone.",
+    "Yes, delete everything");
+  if (!ok) return;
+  try {
+    /* Remove uploaded files (own folder only) */
+    const { data: files } = await sb.storage.from("media").list(state.user.id, { limit: 1000 });
+    if (files && files.length) {
+      await sb.storage.from("media").remove(files.map((f) => `${state.user.id}/${f.name}`));
+    }
+    /* Deleting the profile cascades to posts/requests/messages/etc. */
+    const { error } = await sb.from("profiles").delete().eq("id", state.user.id);
+    if (error) throw error;
+    toast("Your data has been deleted.");
+    await logout();
+  } catch (err) {
+    toast(err.message || "Could not delete your data. Please try again.");
+  }
+};
+
+/* ============================================================
+   DATA LOADING
+   ============================================================ */
+async function loadData() {
+  const me = state.user.id;
+  const [profilesRes, postsRes, requestsRes, blocksRes, likesRes, ppRes, myPpRes, msgRes] = await Promise.all([
+    sb.from("profiles").select("*").neq("id", me).order("created_at", { ascending: false }).limit(200),
+    sb.from("posts")
+      .select("*, author:profiles!posts_user_id_fkey(id,name,age,city,photo_url), post_likes(count), comments(count)")
+      .order("created_at", { ascending: false }).limit(100),
+    sb.from("requests").select("*")
+      .or(`from_user.eq.${me},to_user.eq.${me}`)
+      .order("created_at", { ascending: false }),
+    sb.from("blocks").select("blocked_id").eq("blocker_id", me),
+    sb.from("post_likes").select("post_id").eq("user_id", me),
+    sb.from("private_photo_requests").select("*")
+      .or(`from_user.eq.${me},to_user.eq.${me}`)
+      .order("created_at", { ascending: false }),
+    sb.from("private_photos").select("*").eq("user_id", me)
+      .order("created_at", { ascending: false }),
+    sb.from("messages").select("sender_id, receiver_id")
+      .or(`sender_id.eq.${me},receiver_id.eq.${me}`)
+      .order("created_at", { ascending: false }).limit(500),
+  ]);
+  if (profilesRes.error) throw profilesRes.error;
+  if (postsRes.error) throw postsRes.error;
+  if (requestsRes.error) throw requestsRes.error;
+
+  state.blockedIds = new Set((blocksRes.data || []).map((b) => b.blocked_id));
+  state.profiles = (profilesRes.data || []).filter((p) => !state.blockedIds.has(p.id));
+  state.posts = (postsRes.data || []).filter((p) => !state.blockedIds.has(p.user_id));
+  state.requests = requestsRes.data || [];
+  state.myLikes = new Set((likesRes.data || []).map((l) => l.post_id));
+  state.privateRequests = ppRes.data || [];
+  state.myPrivatePhotos = myPpRes.data || [];
+  state.directPartners = new Set((msgRes.data || []).map(
+    (m) => m.sender_id === me ? m.receiver_id : m.sender_id));
+}
+
+async function refresh() {
+  try { await loadData(); renderAll(); }
+  catch (err) { toast(err.message || "Could not load. Check your internet."); }
+}
+
+function renderAll() {
+  renderFeed();
+  renderDiscover();
+  renderRequests();
+  renderChatList();
+  fillEditForm();
+  renderMyPrivatePhotos();
+  const incoming = state.requests.filter(
+    (r) => r.status === "pending" && r.to_user === state.user.id).length
+    + state.privateRequests.filter(
+      (r) => r.status === "pending" && r.to_user === state.user.id).length;
+  const badge = $("reqBadge");
+  badge.textContent = incoming;
+  badge.classList.toggle("hidden", incoming === 0);
+}
+
+function fillEditForm() {
+  if (!state.myProfile) return;
+  $("editName").value = state.myProfile.name || "";
+  $("editCity").value = state.myProfile.city || "";
+  $("editBio").value = state.myProfile.bio || "";
+  if (state.myProfile.photo_url) {
+    $("editPhotoPreview").src = state.myProfile.photo_url;
+    $("editPhotoPreview").classList.remove("hidden");
+  }
+  $("accountEmail").textContent = "Logged in as " + (state.user.email || "");
+}
+
+/* ============================================================
+   HOME FEED + POSTING
+   ============================================================ */
+$("addPhotoBtn").onclick = () => $("postPhotoInput").click();
+$("addVideoBtn").onclick = () => $("postVideoInput").click();
+$("postPhotoInput").addEventListener("change", () => pickPostFile($("postPhotoInput").files[0], "photo"));
+$("postVideoInput").addEventListener("change", () => pickPostFile($("postVideoInput").files[0], "video"));
+
+function pickPostFile(file, type) {
+  if (!file) return;
+  const problem = checkFile(file, type);
+  if (problem) { toast(problem); return; }
+  state.pendingPostFile = { file, type };
+  const url = URL.createObjectURL(file);
+  $("postPreview").innerHTML = type === "photo"
+    ? `<img src="${url}" alt="Photo preview">`
+    : `<video src="${url}" controls playsinline></video>`;
+  $("postPreview").classList.remove("hidden");
+  toast(type === "photo" ? "Photo ready 📷" : "Video ready 🎥");
+}
+
+$("publishBtn").onclick = async () => {
+  const caption = $("postCaption").value.trim();
+  const pending = state.pendingPostFile;
+  if (!caption && !pending) return toast("Write something or add a photo/video first.");
+  const btn = $("publishBtn");
+  btn.disabled = true; btn.textContent = "Posting...";
+  try {
+    let mediaUrl = null, mediaType = null;
+    if (pending) {
+      mediaUrl = await uploadMedia(pending.file);
+      mediaType = pending.type;
+    }
+    const { error } = await sb.from("posts").insert({
+      user_id: state.user.id, caption: caption || null,
+      media_url: mediaUrl, media_type: mediaType,
+    });
+    if (error) throw error;
+    $("postCaption").value = "";
+    $("postPreview").innerHTML = "";
+    $("postPreview").classList.add("hidden");
+    $("postPhotoInput").value = ""; $("postVideoInput").value = "";
+    state.pendingPostFile = null;
+    toast("Posted! 🎉");
+    await refresh();
+  } catch (err) {
+    toast(err.message || "Could not post. Please try again.");
+  } finally {
+    btn.disabled = false; btn.textContent = "Post";
+  }
+};
+
+function actionButtonsHtml(otherId) {
+  /* Chat + Send Request always up front */
+  const rel = relationshipWith(otherId);
+  let requestBtn = "";
+  if (rel.kind === "none" || rel.kind === "declined") {
+    requestBtn = `<button class="btn-primary" data-action="send-request" data-id="${otherId}">💌 Send Request</button>`;
+  } else if (rel.kind === "sent") {
+    requestBtn = `<button class="btn-grey" data-action="cancel-request" data-id="${otherId}">Request sent ✓ (cancel)</button>`;
+  } else if (rel.kind === "incoming") {
+    requestBtn = `<button class="btn-green" data-action="accept-request" data-id="${otherId}">✅ Accept Request</button>`;
+  } else if (rel.kind === "matched") {
+    requestBtn = `<button class="btn-soft" data-action="unmatch" data-id="${otherId}">💞 Connected</button>`;
+  }
+  return `<div class="big-actions">
+      ${requestBtn}
+      <button class="btn-outline" data-action="open-chat" data-id="${otherId}">💬 Chat</button>
+    </div>`;
+}
+
+function renderFeed() {
+  const box = $("feedList");
+  if (!state.posts.length) {
+    box.innerHTML = `<div class="empty"><span class="big">🌱</span>
+      <h3>No posts yet</h3><p>Be the first to post a photo or video above.</p></div>`;
+    return;
+  }
+  box.innerHTML = state.posts.map((post) => {
+    const author = post.author || profileById(post.user_id) || { name: "Someone" };
+    const mine = post.user_id === state.user.id;
+    const likeCount = (post.post_likes && post.post_likes[0] && post.post_likes[0].count) || 0;
+    const commentCount = (post.comments && post.comments[0] && post.comments[0].count) || 0;
+    const liked = state.myLikes.has(post.id);
+    const media = !post.media_url ? "" : post.media_type === "video"
+      ? `<video class="post-media" src="${esc(post.media_url)}" controls playsinline preload="metadata"></video>`
+      : `<img class="post-media" src="${esc(post.media_url)}" alt="Post photo" loading="lazy">`;
+    return `<article class="post">
+      <div class="person-head">
+        ${avatarHtml(author)}
+        <div>
+          <div class="person-name">${esc(author.name)}${author.age ? ", " + author.age : ""}</div>
+          <div class="person-meta">${esc(author.city || "")}${author.city ? " • " : ""}${timeAgo(post.created_at)}</div>
+        </div>
+      </div>
+      ${post.caption ? `<p class="post-caption">${esc(post.caption)}</p>` : ""}
+      ${media}
+      <div class="post-foot">
+        <button class="icon-btn ${liked ? "liked" : ""}" data-action="like" data-id="${post.id}">${liked ? "❤️" : "🤍"} ${likeCount}</button>
+        <button class="icon-btn" data-action="toggle-comments" data-id="${post.id}">💬 ${commentCount} comments</button>
+        ${mine ? `<button class="icon-btn" data-action="delete-post" data-id="${post.id}">🗑️ Delete</button>` : ""}
+      </div>
+      ${mine ? "" : actionButtonsHtml(post.user_id)}
+      <div class="comments hidden" id="comments-${post.id}"></div>
+    </article>`;
+  }).join("");
+}
+
+async function toggleComments(postId) {
+  const box = $("comments-" + postId);
+  if (!box.classList.contains("hidden")) { box.classList.add("hidden"); return; }
+  box.classList.remove("hidden");
+  box.innerHTML = `<p class="muted">Loading comments...</p>`;
+  const { data, error } = await sb.from("comments")
+    .select("*, author:profiles!comments_user_id_fkey(name)")
+    .eq("post_id", postId).order("created_at", { ascending: true }).limit(100);
+  if (error) { box.innerHTML = `<p class="muted">Could not load comments.</p>`; return; }
+  const list = (data || []).map((c) =>
+    `<p class="comment"><b>${esc((c.author && c.author.name) || "Someone")}:</b> ${esc(c.body)}</p>`).join("");
+  box.innerHTML = (list || `<p class="muted">No comments yet. Say something nice 🙂</p>`) +
+    `<div class="comment-row">
+       <input id="comment-input-${postId}" maxlength="500" placeholder="Write a comment...">
+       <button class="btn-primary" data-action="add-comment" data-id="${postId}">Send</button>
+     </div>`;
+}
+
+/* ============================================================
+   DISCOVER
+   ============================================================ */
+$("discoverSearch").addEventListener("input", renderDiscover);
+
+function renderDiscover() {
+  const q = ($("discoverSearch").value || "").trim().toLowerCase();
+  const people = state.profiles.filter((p) =>
+    !q || (p.name || "").toLowerCase().includes(q) || (p.city || "").toLowerCase().includes(q));
+  const box = $("discoverList");
+  if (!people.length) {
+    box.innerHTML = `<div class="empty"><span class="big">👀</span>
+      <h3>${q ? "No one found" : "No people yet"}</h3>
+      <p>${q ? "Try a different name or city." : "You are one of the first here. Invite friends to join DatingSpark!"}</p></div>`;
+    return;
+  }
+  box.innerHTML = people.map((p) => `<div class="person-card">
+      <div class="person-head">
+        ${avatarHtml(p)}
+        <div>
+          <div class="person-name">${esc(p.name)}${p.age ? ", " + p.age : ""}</div>
+          <div class="person-meta">${esc(p.city || "Somewhere nice")}</div>
+        </div>
+      </div>
+      ${p.bio ? `<p class="bio">${esc(p.bio)}</p>` : ""}
+      ${actionButtonsHtml(p.id)}
+      ${p.has_private_photos ? `<div class="big-actions">${privatePhotoButtonHtml(p.id)}</div>` : ""}
+      <div class="small-actions">
+        <button data-action="report" data-id="${p.id}">🚩 Report</button>
+        <button data-action="block" data-id="${p.id}">🚫 Block</button>
+      </div>
+    </div>`).join("");
+}
+
+/* ============================================================
+   REQUESTS
+   ============================================================ */
+function renderRequests() {
+  const me = state.user.id;
+  const incoming = state.requests.filter((r) => r.status === "pending" && r.to_user === me);
+  const outgoing = state.requests.filter((r) => r.status === "pending" && r.from_user === me);
+
+  $("incomingList").innerHTML = incoming.length ? incoming.map((r) => {
+    const p = profileById(r.from_user) || { name: "Someone" };
+    return `<div class="row-card">
+      ${avatarHtml(p)}
+      <div class="grow">
+        <div class="person-name">${esc(p.name)}${p.age ? ", " + p.age : ""}</div>
+        <div class="person-meta">${esc(p.city || "")} • ${timeAgo(r.created_at)}</div>
+      </div>
+      <div class="row-actions">
+        <button class="btn-green" data-action="accept-request" data-id="${r.from_user}">✅ Accept</button>
+        <button class="btn-grey" data-action="decline-request" data-id="${r.from_user}">Decline</button>
+      </div>
+    </div>`;
+  }).join("") : `<div class="empty"><span class="big">💌</span><h3>No new requests</h3>
+      <p>When someone sends you a request, it will show here.</p></div>`;
+
+  $("outgoingList").innerHTML = outgoing.length ? outgoing.map((r) => {
+    const p = profileById(r.to_user) || { name: "Someone" };
+    return `<div class="row-card">
+      ${avatarHtml(p)}
+      <div class="grow">
+        <div class="person-name">${esc(p.name)}${p.age ? ", " + p.age : ""}</div>
+        <div class="person-meta">Waiting for answer • ${timeAgo(r.created_at)}</div>
+      </div>
+      <div class="row-actions">
+        <button class="btn-grey" data-action="cancel-request" data-id="${r.to_user}">Cancel</button>
+      </div>
+    </div>`;
+  }).join("") : `<div class="empty"><span class="big">🌤️</span><h3>No sent requests</h3>
+      <p>Go to Discover and send your first request.</p></div>`;
+
+  const ppIn = state.privateRequests.filter((r) => r.status === "pending" && r.to_user === me);
+  const ppOut = state.privateRequests.filter((r) => r.status === "pending" && r.from_user === me);
+  $("ppIncomingList").innerHTML = ppIn.length ? ppIn.map((r) => {
+    const p = profileById(r.from_user) || { name: "Someone" };
+    return `<div class="row-card">
+      ${avatarHtml(p)}
+      <div class="grow">
+        <div class="person-name">${esc(p.name)}${p.age ? ", " + p.age : ""}</div>
+        <div class="person-meta">Wants to see your private photos • ${timeAgo(r.created_at)}</div>
+      </div>
+      <div class="row-actions">
+        <button class="btn-green" data-action="pp-accept" data-id="${r.from_user}">✅ Accept</button>
+        <button class="btn-grey" data-action="pp-decline" data-id="${r.from_user}">Decline</button>
+      </div>
+    </div>`;
+  }).join("") : `<div class="empty"><span class="big">🔒</span><h3>No private photo requests</h3>
+      <p>Your private photos stay locked until you accept someone.</p></div>`;
+
+  $("ppOutgoingList").innerHTML = ppOut.length ? ppOut.map((r) => {
+    const p = profileById(r.to_user) || { name: "Someone" };
+    return `<div class="row-card">
+      ${avatarHtml(p)}
+      <div class="grow">
+        <div class="person-name">${esc(p.name)}${p.age ? ", " + p.age : ""}</div>
+        <div class="person-meta">Waiting for answer • ${timeAgo(r.created_at)}</div>
+      </div>
+      <div class="row-actions">
+        <button class="btn-grey" data-action="pp-cancel" data-id="${r.to_user}">Cancel</button>
+      </div>
+    </div>`;
+  }).join("") : `<div class="empty"><span class="big">🔑</span><h3>No sent private photo requests</h3>
+      <p>In Discover, tap "Request private photos" on a profile with a lock.</p></div>`;
+}
+
+
+/* ============================================================
+   PRIVATE (LOCKED) PHOTOS
+   Owner uploads locked photos. Others must request; only after
+   the owner accepts can they view them (signed, private links).
+   ============================================================ */
+function privateRelWith(otherId) {
+  const r = state.privateRequests.find((x) =>
+    (x.from_user === state.user.id && x.to_user === otherId) ||
+    (x.from_user === otherId && x.to_user === state.user.id));
+  if (!r) return { kind: "none", request: null };
+  if (r.status === "accepted" && r.from_user === state.user.id) return { kind: "granted", request: r };
+  if (r.status === "accepted") return { kind: "granted-to-them", request: r };
+  if (r.status === "pending" && r.from_user === state.user.id) return { kind: "sent", request: r };
+  if (r.status === "pending") return { kind: "incoming", request: r };
+  return { kind: "declined", request: r };
+}
+
+function privatePhotoButtonHtml(otherId) {
+  const rel = privateRelWith(otherId);
+  if (rel.kind === "granted")
+    return `<button class="btn-primary" data-action="pp-view" data-id="${otherId}">🔓 View private photos</button>`;
+  if (rel.kind === "sent")
+    return `<button class="btn-grey" data-action="pp-cancel" data-id="${otherId}">🔒 Private photos requested ✓ (cancel)</button>`;
+  if (rel.kind === "incoming")
+    return `<button class="btn-green" data-action="pp-accept" data-id="${otherId}">🔒 Accept their private photo request</button>`;
+  return `<button class="btn-outline" data-action="pp-request" data-id="${otherId}">🔒 Request private photos</button>`;
+}
+
+async function renderMyPrivatePhotos() {
+  const grid = $("myPrivateGrid");
+  if (!grid) return;
+  if (!state.myPrivatePhotos.length) {
+    grid.innerHTML = `<p class="muted">No private photos yet. Add one above — it stays locked. 🔒</p>`;
+    return;
+  }
+  const items = await Promise.all(state.myPrivatePhotos.map(async (ph) => {
+    const { data } = await sb.storage.from("private").createSignedUrl(ph.media_path, 3600);
+    return { ph, url: data ? data.signedUrl : "" };
+  }));
+  grid.innerHTML = items.map(({ ph, url }) => `
+    <div class="pp">
+      <img src="${esc(url)}" alt="Private photo">
+      <button data-action="pp-delete" data-id="${ph.id}" data-path="${esc(ph.media_path)}" title="Delete">✕</button>
+    </div>`).join("");
+}
+
+$("privatePhotoInput").addEventListener("change", async () => {
+  const file = $("privatePhotoInput").files[0];
+  $("privatePhotoInput").value = "";
+  if (!file) return;
+  const problem = checkFile(file, "photo");
+  if (problem) return toast(problem);
+  try {
+    toast("Locking your photo... 🔒");
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-60);
+    const path = `${state.user.id}/${Date.now()}-${safeName}`;
+    const { error: upErr } = await sb.storage.from("private").upload(path, file, { upsert: false });
+    if (upErr) throw upErr;
+    const { error } = await sb.from("private_photos").insert({ user_id: state.user.id, media_path: path });
+    if (error) throw error;
+    await sb.from("profiles").update({ has_private_photos: true }).eq("id", state.user.id);
+    toast("Private photo locked 🔒 Only people you accept can see it.");
+    await refresh();
+  } catch (err) {
+    toast(err.message || "Could not add private photo.");
+  }
+});
+
+async function viewPrivatePhotos(otherId) {
+  const p = profileById(otherId) || { name: "Someone" };
+  const { data, error } = await sb.from("private_photos").select("*")
+    .eq("user_id", otherId).order("created_at", { ascending: false });
+  if (error || !data || !data.length) {
+    toast("No private photos to show.");
+    return;
+  }
+  const items = await Promise.all(data.map(async (ph) => {
+    const { data: signed } = await sb.storage.from("private").createSignedUrl(ph.media_path, 3600);
+    return signed ? signed.signedUrl : "";
+  }));
+  showModal(`
+    <h3>🔓 ${esc(p.name)}'s private photos</h3>
+    <p class="muted">They accepted your request. Please respect their privacy — do not share these photos anywhere.</p>
+    <div class="private-grid" style="grid-template-columns:repeat(2,1fr)">
+      ${items.filter(Boolean).map((u) => `<div class="pp"><img src="${esc(u)}" alt="Private photo"></div>`).join("")}
+    </div>
+    <div class="actions"><button class="btn-primary" id="ppViewClose">Close</button></div>`);
+  $("ppViewClose").onclick = closeModal;
+}
+
+/* ============================================================
+   REQUEST / BLOCK / REPORT ACTIONS
+   ============================================================ */
+async function sendRequest(otherId) {
+  const rel = relationshipWith(otherId);
+  if (rel.kind === "declined" && rel.request) {
+    /* Clear the old declined request so a fresh one can be sent */
+    await sb.from("requests").delete().eq("id", rel.request.id);
+  }
+  const { error } = await sb.from("requests").insert({ from_user: state.user.id, to_user: otherId });
+  if (error) throw error;
+  toast("Request sent 💌");
+}
+
+async function updateRequest(otherId, status) {
+  const rel = relationshipWith(otherId);
+  if (!rel.request) return;
+  const { error } = await sb.from("requests").update({ status }).eq("id", rel.request.id);
+  if (error) throw error;
+  toast(status === "accepted" ? "Accepted! You can chat now 💬" : "Request declined.");
+}
+
+async function deleteRequest(otherId, msg) {
+  const rel = relationshipWith(otherId);
+  if (!rel.request) return;
+  const { error } = await sb.from("requests").delete().eq("id", rel.request.id);
+  if (error) throw error;
+  toast(msg);
+}
+
+async function blockPerson(otherId) {
+  const p = profileById(otherId);
+  const ok = await confirmModal("Block " + ((p && p.name) || "this person") + "?",
+    "They will not see your profile or posts, and you will not see theirs. Any connection between you will be removed.",
+    "Yes, block");
+  if (!ok) return;
+  const { error } = await sb.from("blocks").insert({ blocker_id: state.user.id, blocked_id: otherId });
+  if (error) throw error;
+  await sb.from("requests").delete()
+    .or(`and(from_user.eq.${state.user.id},to_user.eq.${otherId}),and(from_user.eq.${otherId},to_user.eq.${state.user.id})`);
+  if (state.activeChatId === otherId) closeChat();
+  toast("Blocked. Stay safe 🛡️");
+  await refresh();
+}
+
+function reportPerson(otherId) {
+  const p = profileById(otherId);
+  showModal(`<h3>🚩 Report ${esc((p && p.name) || "this person")}</h3>
+    <p class="muted">Tell us what is wrong. We will check it.</p>
+    <label for="reportReason">Reason</label>
+    <select id="reportReason">
+      <option value="Under 18">Looks under 18</option>
+      <option value="Fake profile">Fake profile / stolen photos</option>
+      <option value="Asking for money">Asking for money / scam</option>
+      <option value="Rude or unsafe">Rude, sexual or unsafe messages</option>
+      <option value="Spam">Spam or advertising</option>
+      <option value="Other">Other</option>
+    </select>
+    <label for="reportDetails">Details (optional)</label>
+    <textarea id="reportDetails" maxlength="1000" rows="3" placeholder="What happened?"></textarea>
+    <div class="actions">
+      <button class="btn-grey" id="reportCancel">Cancel</button>
+      <button class="btn-primary" id="reportSend">Send report</button>
+    </div>`);
+  $("reportCancel").onclick = closeModal;
+  $("reportSend").onclick = async () => {
+    const { error } = await sb.from("reports").insert({
+      reporter_id: state.user.id, reported_id: otherId,
+      reason: $("reportReason").value,
+      details: $("reportDetails").value.trim() || null,
+    });
+    closeModal();
+    toast(error ? "Could not send report. Try again." : "Report sent. Thank you 🛡️");
+  };
+}
+
+/* One click handler for all dynamic buttons */
+document.addEventListener("click", async (e) => {
+  const btn = e.target.closest("[data-action]");
+  if (!btn) return;
+  const action = btn.dataset.action;
+  const id = btn.dataset.id;
+  btn.disabled = true;
+  try {
+    if (action === "send-request") { await sendRequest(id); await refresh(); }
+    else if (action === "accept-request") { await updateRequest(id, "accepted"); await refresh(); }
+    else if (action === "decline-request") { await updateRequest(id, "declined"); await refresh(); }
+    else if (action === "cancel-request") { await deleteRequest(id, "Request cancelled."); await refresh(); }
+    else if (action === "unmatch") {
+      const ok = await confirmModal("Remove connection?",
+        "You will no longer be able to chat with this person.", "Yes, remove");
+      if (ok) { await deleteRequest(id, "Connection removed."); if (state.activeChatId === id) closeChat(); await refresh(); }
+    }
+    else if (action === "open-chat") { openChat(id); }
+    else if (action === "pp-request") {
+      const rel = privateRelWith(id);
+      if (rel.kind === "declined" && rel.request)
+        await sb.from("private_photo_requests").delete().eq("id", rel.request.id);
+      const { error } = await sb.from("private_photo_requests")
+        .insert({ from_user: state.user.id, to_user: id });
+      if (error) throw error;
+      toast("Private photo request sent 🔒 They must accept first.");
+      await refresh();
+    }
+    else if (action === "pp-accept" || action === "pp-decline") {
+      const rel = privateRelWith(id);
+      if (rel.request) {
+        const status = action === "pp-accept" ? "accepted" : "declined";
+        const { error } = await sb.from("private_photo_requests")
+          .update({ status }).eq("id", rel.request.id);
+        if (error) throw error;
+        toast(status === "accepted" ? "Accepted 🔓 They can now see your private photos." : "Declined. Your photos stay locked 🔒");
+      }
+      await refresh();
+    }
+    else if (action === "pp-cancel") {
+      const rel = privateRelWith(id);
+      if (rel.request) await sb.from("private_photo_requests").delete().eq("id", rel.request.id);
+      toast("Request cancelled.");
+      await refresh();
+    }
+    else if (action === "pp-view") { await viewPrivatePhotos(id); }
+    else if (action === "pp-delete") {
+      const ok = await confirmModal("Delete this private photo?", "This cannot be undone.", "Yes, delete");
+      if (ok) {
+        await sb.storage.from("private").remove([btn.dataset.path]);
+        await sb.from("private_photos").delete().eq("id", id);
+        if (state.myPrivatePhotos.length <= 1)
+          await sb.from("profiles").update({ has_private_photos: false }).eq("id", state.user.id);
+        toast("Private photo deleted.");
+        await refresh();
+      }
+    }
+    else if (action === "block") { await blockPerson(id); }
+    else if (action === "report") { reportPerson(id); }
+    else if (action === "like") {
+      if (state.myLikes.has(id)) {
+        await sb.from("post_likes").delete().eq("post_id", id).eq("user_id", state.user.id);
+      } else {
+        await sb.from("post_likes").insert({ post_id: id, user_id: state.user.id });
+      }
+      await refresh();
+    }
+    else if (action === "toggle-comments") { await toggleComments(id); }
+    else if (action === "add-comment") {
+      const input = $("comment-input-" + id);
+      const body = input.value.trim();
+      if (!body) return;
+      const { error } = await sb.from("comments").insert({ post_id: id, user_id: state.user.id, body });
+      if (error) throw error;
+      await refresh();
+      await toggleComments(id);
+    }
+    else if (action === "delete-post") {
+      const ok = await confirmModal("Delete this post?", "This cannot be undone.", "Yes, delete");
+      if (ok) {
+        const { error } = await sb.from("posts").delete().eq("id", id);
+        if (error) throw error;
+        toast("Post deleted.");
+        await refresh();
+      }
+    }
+  } catch (err) {
+    toast(err.message || "Something went wrong. Please try again.");
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+/* ============================================================
+   CHAT (matched people only)
+   ============================================================ */
+function matchedPeople() {
+  const me = state.user.id;
+  return state.requests
+    .filter((r) => r.status === "accepted")
+    .map((r) => profileById(r.from_user === me ? r.to_user : r.from_user))
+    .filter(Boolean);
+}
+
+function renderChatList() {
+  const matched = matchedPeople();
+  const matchedIds = new Set(matched.map((p) => p.id));
+  const direct = [...state.directPartners]
+    .filter((id) => !matchedIds.has(id))
+    .map((id) => profileById(id)).filter(Boolean);
+  const people = [...matched, ...direct];
+  $("chatList").innerHTML = people.length ? people.map((p) => `
+    <div class="row-card">
+      ${avatarHtml(p)}
+      <div class="grow">
+        <div class="person-name">${esc(p.name)}${p.age ? ", " + p.age : ""}</div>
+        <div class="person-meta">${esc(p.city || "")}</div>
+      </div>
+      <div class="row-actions">
+        <button class="btn-primary" data-action="open-chat" data-id="${p.id}">💬 Chat</button>
+      </div>
+    </div>`).join("")
+  : `<div class="empty"><span class="big">💬</span><h3>No chats yet</h3>
+       <p>Go to Discover and tap Chat — you can send 4 direct messages to anyone.</p></div>`;
+}
+
+function switchTab(tab) {
+  document.querySelectorAll(".tab-page").forEach((el) => el.classList.add("hidden"));
+  $("tab-" + tab).classList.remove("hidden");
+  document.querySelectorAll("nav.bottom button").forEach((b) =>
+    b.classList.toggle("active", b.dataset.tab === tab));
+  window.scrollTo({ top: 0 });
+}
+document.querySelectorAll("nav.bottom button").forEach((b) => {
+  b.onclick = () => switchTab(b.dataset.tab);
+});
+
+async function openChat(otherId) {
+  /* Direct messages are open: 4 messages before following each other. */
+  const p = profileById(otherId);
+  state.activeChatId = otherId;
+  switchTab("chat");
+  $("chatPanel").classList.remove("hidden");
+  $("chatName").textContent = (p && p.name) || "Chat";
+  $("chatMeta").textContent = p && p.city ? p.city : "";
+  $("chatAvatar").outerHTML = avatarHtml(p).replace('class="avatar', 'id="chatAvatar" class="avatar');
+  await loadMessages();
+  startChatRealtime(otherId);
+  $("chatText").focus();
+}
+
+function closeChat() {
+  state.activeChatId = null;
+  $("chatPanel").classList.add("hidden");
+  stopChatRealtime();
+}
+$("chatBackBtn").onclick = closeChat;
+
+
+const DIRECT_MSG_LIMIT = 4;
+
+function updateChatBanner(otherId, myCount) {
+  const banner = $("chatBanner");
+  const rel = relationshipWith(otherId);
+  if (rel.kind === "matched") {
+    banner.classList.add("hidden");
+    banner.innerHTML = "";
+    return;
+  }
+  const left = Math.max(0, DIRECT_MSG_LIMIT - myCount);
+  let btn = "";
+  if (rel.kind === "incoming") {
+    btn = `<button class="btn-green" id="chatFollowBtn">✅ Accept and follow — chat without limit</button>`;
+  } else if (rel.kind === "sent") {
+    btn = `<button class="btn-grey" disabled>Follow request sent ✓ Waiting for them to accept</button>`;
+  } else {
+    btn = `<button class="btn-primary" id="chatFollowBtn">💌 Follow — send request to chat without limit</button>`;
+  }
+  banner.innerHTML = left > 0
+    ? `💬 Direct messages: you can send <b>${left} more</b> message${left === 1 ? "" : "s"}.
+       To keep chatting after that, follow each other.${btn}`
+    : `🔔 You have sent your <b>4 direct messages</b>.
+       If you want to continue this chat, follow each other — after they accept, you can chat as much as you like.${btn}`;
+  banner.classList.remove("hidden");
+  const followBtn = $("chatFollowBtn");
+  if (followBtn) {
+    followBtn.onclick = async () => {
+      followBtn.disabled = true;
+      try {
+        if (relationshipWith(otherId).kind === "incoming") {
+          await updateRequest(otherId, "accepted");
+        } else {
+          await sendRequest(otherId);
+        }
+        await refresh();
+        await loadMessages();
+      } catch (err) {
+        toast(err.message || "Something went wrong.");
+        followBtn.disabled = false;
+      }
+    };
+  }
+}
+
+async function loadMessages() {
+  const otherId = state.activeChatId;
+  if (!otherId) return;
+  const me = state.user.id;
+  const { data, error } = await sb.from("messages").select("*")
+    .or(`and(sender_id.eq.${me},receiver_id.eq.${otherId}),and(sender_id.eq.${otherId},receiver_id.eq.${me})`)
+    .order("created_at", { ascending: true }).limit(300);
+  const box = $("messagesBox");
+  if (error) { box.innerHTML = `<p class="muted center">Could not load messages.</p>`; return; }
+  box.innerHTML = (data && data.length)
+    ? data.map((m) => {
+        const time = `<span class="time">${new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>`;
+        let inner;
+        if (m.view_once) {
+          if (m.viewed_at || !m.media_path) {
+            inner = m.sender_id === me ? "📷 One-time photo — opened and deleted" : "📷 One-time photo — opened and deleted";
+          } else if (m.sender_id === me) {
+            inner = "📷 One-time photo sent — deletes after they open it";
+          } else {
+            inner = `<button class="view-once-btn" data-view-once="${m.id}">📷 View photo<br><small>One time only — deletes after you close it</small></button>`;
+          }
+        } else if (m.media_url) {
+          inner = `<img class="chat-photo" src="${esc(m.media_url)}" alt="Photo">`;
+        } else {
+          inner = esc(m.body);
+        }
+        return `<div class="bubble ${m.sender_id === me ? "me" : "them"}">${inner}${time}</div>`;
+      }).join("")
+    : `<p class="muted center">Say hello 👋 Be kind and respectful.</p>`;
+  box.querySelectorAll("[data-view-once]").forEach((b) => {
+    b.onclick = () => openViewOncePhoto(b.dataset.viewOnce);
+  });
+  box.scrollTop = box.scrollHeight;
+  const myCount = (data || []).filter((m) => m.sender_id === me).length;
+  updateChatBanner(otherId, myCount);
+  /* Mark their messages as read */
+  sb.from("messages").update({ read_at: new Date().toISOString() })
+    .eq("sender_id", otherId).eq("receiver_id", me).is("read_at", null).then(() => {});
+}
+
+function startChatRealtime(otherId) {
+  stopChatRealtime();
+  /* Live updates when available... */
+  state.chatChannel = sb.channel("chat-" + otherId)
+    .on("postgres_changes",
+      { event: "INSERT", schema: "public", table: "messages", filter: `receiver_id=eq.${state.user.id}` },
+      (payload) => { if (payload.new.sender_id === state.activeChatId) loadMessages(); })
+    .subscribe();
+  /* ...plus gentle polling as a backup */
+  state.chatPollTimer = setInterval(() => { if (state.activeChatId) loadMessages(); }, 6000);
+}
+function stopChatRealtime() {
+  if (state.chatChannel) { sb.removeChannel(state.chatChannel); state.chatChannel = null; }
+  if (state.chatPollTimer) { clearInterval(state.chatPollTimer); state.chatPollTimer = null; }
+}
+
+$("chatForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const body = $("chatText").value.trim();
+  if (!body || !state.activeChatId) return;
+  if (relationshipWith(state.activeChatId).kind !== "matched") {
+    const { count } = await sb.from("messages")
+      .select("id", { count: "exact", head: true })
+      .eq("sender_id", state.user.id).eq("receiver_id", state.activeChatId);
+    if ((count || 0) >= DIRECT_MSG_LIMIT) {
+      toast("🔔 4 direct messages done. Follow each other to continue chatting.");
+      await loadMessages();
+      return;
+    }
+  }
+  $("chatText").value = "";
+  const { error } = await sb.from("messages").insert({
+    sender_id: state.user.id, receiver_id: state.activeChatId, body,
+  });
+  if (error) {
+    toast("Message not sent. You may have used your 4 direct messages — follow each other to continue.");
+    $("chatText").value = body;
+    return;
+  }
+  await loadMessages();
+});
+
+
+/* ---------- Chat photos (normal + view once) ---------- */
+$("chatPhotoBtn").onclick = async () => {
+  if (!state.activeChatId) return;
+  if (relationshipWith(state.activeChatId).kind !== "matched") {
+    const { count } = await sb.from("messages")
+      .select("id", { count: "exact", head: true })
+      .eq("sender_id", state.user.id).eq("receiver_id", state.activeChatId);
+    if ((count || 0) >= DIRECT_MSG_LIMIT) {
+      toast("🔔 4 direct messages done. Follow each other to continue chatting.");
+      await loadMessages();
+      return;
+    }
+  }
+  $("chatPhotoInput").click();
+};
+
+$("chatPhotoInput").addEventListener("change", () => {
+  const file = $("chatPhotoInput").files[0];
+  $("chatPhotoInput").value = "";
+  if (!file || !state.activeChatId) return;
+  const problem = checkFile(file, "photo");
+  if (problem) return toast(problem);
+  const previewUrl = URL.createObjectURL(file);
+  showModal(`
+    <h3>Send photo 📷</h3>
+    <img class="once-img" src="${previewUrl}" alt="Your photo">
+    <div class="check-row" style="margin-top:14px">
+      <input type="checkbox" id="viewOnceToggle" checked>
+      <span><b>View once</b> — they can open it one time only. After they close it, the photo deletes itself.</span>
+    </div>
+    <div class="actions">
+      <button class="btn-grey" id="sendPhotoCancel">Cancel</button>
+      <button class="btn-primary" id="sendPhotoBtn">Send photo</button>
+    </div>`);
+  $("sendPhotoCancel").onclick = () => { closeModal(); URL.revokeObjectURL(previewUrl); };
+  $("sendPhotoBtn").onclick = async () => {
+    const btn = $("sendPhotoBtn");
+    btn.disabled = true; btn.textContent = "Sending...";
+    try {
+      const viewOnce = $("viewOnceToggle").checked;
+      const otherId = state.activeChatId;
+      if (viewOnce) {
+        const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-60);
+        const path = `${state.user.id}/${Date.now()}-${safeName}`;
+        const { error: upErr } = await sb.storage.from("once").upload(path, file, { upsert: false });
+        if (upErr) throw upErr;
+        const { error } = await sb.from("messages").insert({
+          sender_id: state.user.id, receiver_id: otherId,
+          body: "📷 One-time photo", media_path: path, view_once: true,
+        });
+        if (error) throw error;
+      } else {
+        const url = await uploadMedia(file);
+        const { error } = await sb.from("messages").insert({
+          sender_id: state.user.id, receiver_id: otherId,
+          body: "📷 Photo", media_url: url, view_once: false,
+        });
+        if (error) throw error;
+      }
+      closeModal(); URL.revokeObjectURL(previewUrl);
+      toast("Photo sent 📷");
+      await loadMessages();
+    } catch (err) {
+      toast(err.message || "Photo not sent. Please try again.");
+      btn.disabled = false; btn.textContent = "Send photo";
+    }
+  };
+});
+
+async function openViewOncePhoto(messageId) {
+  try {
+    const { data: m, error } = await sb.from("messages").select("*").eq("id", messageId).single();
+    if (error || !m || !m.media_path || m.viewed_at) {
+      toast("This photo has already been opened and deleted.");
+      await loadMessages();
+      return;
+    }
+    const { data: signed, error: signErr } =
+      await sb.storage.from("once").createSignedUrl(m.media_path, 120);
+    if (signErr || !signed) throw signErr || new Error("Could not open photo.");
+    /* Mark as opened right away so it can never be opened twice. */
+    await sb.from("messages")
+      .update({ viewed_at: new Date().toISOString() })
+      .eq("id", messageId);
+    showModal(`
+      <h3>One-time photo 📷</h3>
+      <img class="once-img" src="${esc(signed.signedUrl)}" alt="One-time photo">
+      <p class="muted" style="margin-top:10px">When you close this, the photo deletes itself forever.</p>
+      <div class="actions"><button class="btn-primary" id="onceCloseBtn">Close and delete</button></div>`);
+    const finish = async () => {
+      closeModal();
+      /* Delete the file itself, then clear the message. */
+      await sb.storage.from("once").remove([m.media_path]);
+      await sb.from("messages").update({ media_path: null, media_url: null }).eq("id", messageId);
+      await loadMessages();
+    };
+    $("onceCloseBtn").onclick = finish;
+    $("modalBg").addEventListener("click", (e) => { if (e.target.id === "modalBg") finish(); });
+  } catch (err) {
+    toast("Could not open this photo. It may already be deleted.");
+    await loadMessages();
+  }
+}
+
+/* ============================================================
+   RULES MODAL
+   ============================================================ */
+$("rulesBtn").onclick = () => {
+  showModal(`<h3>Community rules &amp; safety 🛡️</h3>
+    <p class="muted" style="margin-bottom:10px">
+      • Adults <b>18+</b> only. No exceptions.<br>
+      • Be kind. No hate, threats, or sexual pressure.<br>
+      • No asking for money. No scams. No spam.<br>
+      • Only post your own photos and videos.<br>
+      • Never share your password, bank details, or home address.<br>
+      • Meet in a public place first and tell a friend.<br>
+      • Report and block anyone who breaks these rules.
+    </p>
+    <p class="muted">DatingSpark is free. Anyone asking you for money here is breaking the rules — report them.</p>
+    <div class="actions"><button class="btn-primary" id="rulesClose">I understand</button></div>`);
+  $("rulesClose").onclick = closeModal;
+};
+
+/* ============================================================
+   APP ENTRY / AUTH STATE
+   ============================================================ */
+function showOnly(viewId) {
+  ["authView", "setupView", "appView"].forEach((id) =>
+    $(id).classList.toggle("hidden", id !== viewId));
+  const inApp = viewId === "appView";
+  $("bottomNav").classList.toggle("hidden", !inApp);
+  $("logoutBtnTop").classList.toggle("hidden", viewId === "authView");
+}
+
+async function enterApp() {
+  showOnly("appView");
+  switchTab("home");
+  await refresh();
+}
+
+let handlingSession = false;
+async function handleSession(session) {
+  if (handlingSession) return;
+  handlingSession = true;
+  try {
+    if (!session || !session.user) {
+      state.user = null; state.myProfile = null;
+      stopChatRealtime();
+      showOnly("authView");
+      return;
+    }
+    state.user = session.user;
+    const { data: profile } = await sb.from("profiles")
+      .select("*").eq("id", session.user.id).maybeSingle();
+    state.myProfile = profile || null;
+
+    if (!profile) {
+      /* First login: prefill from signup details */
+      const meta = session.user.user_metadata || {};
+      $("setupName").value = meta.name || "";
+      $("setupDob").value = meta.dob || "";
+      $("setupCity").value = meta.city || "";
+      showOnly("setupView");
+      return;
+    }
+    await enterApp();
+  } catch (err) {
+    toast(err.message || "Something went wrong. Please refresh the page.");
+    showOnly("authView");
+  } finally {
+    handlingSession = false;
+  }
+}
+
+sb.auth.onAuthStateChange((_event, session) => { handleSession(session); });
+sb.auth.getSession().then(({ data }) => handleSession(data.session));
+</script>
+</body>
+</html>
