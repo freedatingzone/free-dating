@@ -102,7 +102,7 @@
   /* ---------- Discover / people ---------- */
   .person-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:18px;margin-top:16px;box-shadow:0 4px 18px rgba(233,30,99,.05)}
   .person-card .bio{margin-top:10px;color:#444;font-size:14.5px;white-space:pre-wrap;word-break:break-word}
-  .big-actions{display:flex;gap:10px;margin-top:16px}
+  .big-actions{display:flex;gap:10px;margin-top:16px}.big-actions>*{flex:1}
   .big-actions button{flex:1;padding:14px 8px;font-size:15px}
   .small-actions{display:flex;gap:14px;margin-top:12px}
   .small-actions button{background:none;color:var(--muted);font-size:13px;padding:2px 0;text-decoration:underline;border-radius:0}
@@ -1315,29 +1315,38 @@ async function openProfileView(id) {
   const p = profileById(id);
   if (!p) return;
   const posts = state.posts.filter((post) => post.user_id === id);
-  const postHtml = posts.length ? posts.map((post) => `
+  const photos = posts.filter((post) => post.media_url && post.media_type === "image");
+  const texts = posts.filter((post) => post.caption);
+  const grid = photos.length ? `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">` +
+    photos.map((post) => `<img src="${esc(post.media_url)}" alt="" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px">`).join("") + `</div>` : "";
+  const postHtml = posts.length ? grid + texts.map((post) => `
     <div class="card" style="margin:8px 0">
-      ${post.media_url && post.media_type === "image" ? `<img src="${esc(post.media_url)}" alt="" style="width:100%;border-radius:12px">` : ""}
-      ${post.caption ? `<p style="margin:8px 0 0">${esc(post.caption)}</p>` : ""}
+      <p style="margin:0">${esc(post.caption)}</p>
       <p class="muted" style="margin:6px 0 0">${timeAgo(post.created_at)}</p>
     </div>`).join("")
     : `<p class="muted">No public posts yet.</p>`;
+  const onlineLine = p.last_seen_at && isOnline(p.last_seen_at) ? "🟢 Online now"
+    : p.last_seen_at ? "Last seen " + timeAgo(p.last_seen_at) : "";
+  const dist = distanceText(p);
   showModal(`
-    <div style="text-align:center">
-      ${p.photo_url ? `<img src="${esc(p.photo_url)}" alt="" style="width:140px;height:140px;border-radius:50%;object-fit:cover">` : `<div style="font-size:80px">🙂</div>`}
-      <h3 style="margin:10px 0 2px">${esc(p.name)}</h3>
-      ${p.age ? `<p style="margin:2px 0"><b>Age:</b> ${p.age}</p>` : ""}
-      ${p.gender ? `<p style="margin:2px 0"><b>Gender:</b> ${esc(p.gender)}</p>` : ""}
-      <p class="muted" style="margin:0">${esc(p.city || "Somewhere nice")}${p.last_seen_at && isOnline(p.last_seen_at) ? " · 🟢 Online now" : p.last_seen_at ? " · last seen " + timeAgo(p.last_seen_at) : ""}${distanceText(p) ? " · " + distanceText(p) : ""}</p>
+    ${p.photo_url ? `<img src="${esc(p.photo_url)}" alt="" style="width:100%;max-height:340px;object-fit:cover;border-radius:16px">` : `<div style="font-size:80px;text-align:center">🙂</div>`}
+    <h3 style="margin:12px 0 2px;font-size:24px">${esc(p.name)}</h3>
+    ${onlineLine ? `<p style="margin:2px 0;color:#2e7d32;font-weight:600">${onlineLine}</p>` : ""}
+    <div class="card" style="margin:10px 0;padding:12px 14px">
+      ${p.age ? `<p style="margin:4px 0"><b>Age:</b> ${p.age}</p>` : ""}
+      ${p.gender ? `<p style="margin:4px 0"><b>Gender:</b> ${esc(p.gender)}</p>` : ""}
+      <p style="margin:4px 0"><b>City / Country:</b> ${esc(p.city || "Somewhere nice")}</p>
+      ${dist ? `<p style="margin:4px 0"><b>Distance:</b> 📍 ${dist}</p>` : ""}
     </div>
-    ${p.bio ? `<h4>About</h4><p>${esc(p.bio)}</p>` : `<p class="muted">No bio written yet.</p>`}
+    <h4>About</h4>
+    <p>${esc(p.bio || "No bio written yet.")}</p>
     ${actionButtonsHtml(p.id)}
     ${p.has_private_photos ? `<div class="big-actions">${privatePhotoButtonHtml(p.id)}</div>` : ""}
     <h4>Public posts</h4>
     ${postHtml}
-    <div class="small-actions">
-      <button data-action="report" data-id="${p.id}">🚩 Report</button>
-      <button data-action="block" data-id="${p.id}">🚫 Block</button>
+    <div style="display:flex;gap:16px;justify-content:center;margin:14px 0 4px">
+      <button data-action="report" data-id="${p.id}" style="background:none;border:0;color:#888;font-size:14px">🚩 Report</button>
+      <button data-action="block" data-id="${p.id}" style="background:none;border:0;color:#888;font-size:14px">🚫 Block</button>
     </div>
     <div class="actions"><button class="btn-grey" onclick="closeModal()">Close</button></div>`);
 }
