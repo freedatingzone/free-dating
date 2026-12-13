@@ -2873,6 +2873,24 @@ async function enterApp() {
   startInboxAlerts();
   $("adminNavBtn").classList.toggle("hidden", !isAdmin());
   if ("Notification" in window && Notification.permission === "granted") setupPushAlerts();
+  if ("Notification" in window && Notification.permission === "default" &&
+      !chatSettings().pushAlertsOff && !sessionStorage.getItem("ds_alert_asked")) {
+    sessionStorage.setItem("ds_alert_asked", "1");
+    setTimeout(() => {
+      showModal(`
+        <h3>🔔 Message alerts</h3>
+        <p class="muted" style="margin:10px 0">Turn on alerts so you hear a ring when a new message comes — even when DatingSpark is closed. Only a ring, no message will show on screen.</p>
+        <div class="actions">
+          <button class="btn-grey" id="alertLaterBtn">Later</button>
+          <button class="btn-primary" id="alertAllowBtn">Allow alerts 🔔</button>
+        </div>`);
+      $("alertLaterBtn").onclick = closeModal;
+      $("alertAllowBtn").onclick = async () => {
+        closeModal();
+        $("alertBtn").click();
+      };
+    }, 1200);
+  }
   showOnly("appView");
   switchTab("home");
   await refresh();
