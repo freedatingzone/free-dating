@@ -1193,7 +1193,7 @@ function renderFeed() {
         <button class="icon-btn" data-action="toggle-comments" data-id="${post.id}">💬 ${commentCount} comments</button>
         ${mine ? `<button class="icon-btn" data-action="delete-post" data-id="${post.id}">${TRASH_ICON} Delete</button>` : ""}
       </div>
-      ${mine ? "" : actionButtonsHtml(post.user_id)}
+      ${mine ? "" : `<div class="small-actions"><button data-action="view-profile" data-id="${post.user_id}">👀 View profile</button></div>`}
       <div class="comments hidden" id="comments-${post.id}"></div>
     </article>`;
   }).join("");
