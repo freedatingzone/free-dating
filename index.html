@@ -157,6 +157,14 @@
   .chat-row .avatar{width:50px;height:50px;font-size:20px;flex:0 0 auto}
   .chat-row .grow{flex:1;min-width:0}
   .chat-row .person-name{font-size:16.5px;font-weight:600;color:#111b21}
+  #recBar{display:none;align-items:center;gap:10px;background:#fff;border-radius:999px;
+    padding:12px 18px;flex:1;box-shadow:0 2px 10px rgba(0,0,0,.12);font-weight:700}
+  #recBar.on{display:flex}
+  .rec-dot{width:12px;height:12px;border-radius:50%;background:#e53935;display:inline-block;
+    animation:recPulse 1s infinite}
+  @keyframes recPulse{50%{opacity:.25}}
+  #voiceBtn{touch-action:none;-webkit-user-select:none;user-select:none}
+  #voiceBtn.recording{transform:scale(1.25);background:#e53935!important}
   .pw-wrap{position:relative}
   .pw-wrap input{padding-right:52px}
   .pw-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:0;font-size:21px;cursor:pointer;padding:8px;border-radius:50%}
@@ -1929,8 +1937,12 @@ async function directLimitReached() {
   return (count || 0) >= DIRECT_MSG_LIMIT;
 }
 
-$("voiceBtn").onclick = async () => {
-  if (!state.activeChatId) return;
+/* WhatsApp style: press and hold mic to record, release to send directly.
+   No preview, no extra buttons. Slide left while holding to cancel. */
+let voiceRec = null;
+async function startVoiceRecord(e) {
+  if (!state.activeChatId || voiceRec) return;
+  if (e) e.preventDefault();
   if (await directLimitReached()) {
     toast("🔔 4 direct messages done. Follow each other to continue chatting.");
     await loadMessages();
@@ -1944,77 +1956,86 @@ $("voiceBtn").onclick = async () => {
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: true });
   } catch (err) {
-    toast("Please allow microphone permission to send a voice message 🎤");
+    toast("Please allow microphone permission once to send voice messages 🎤");
     return;
   }
+  const mime = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/ogg"]
+    .find((m) => { try { return MediaRecorder.isTypeSupported(m); } catch (err) { return false; } });
+  const recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
   const chunks = [];
-  const recorder = new MediaRecorder(stream);
-  let seconds = 0;
-  showModal(`
-    <h3><span class="rec-dot"></span> Recording voice message</h3>
-    <p class="muted">Speak now. Max 60 seconds.</p>
-    <p style="font-size:28px;font-weight:800;text-align:center;margin:14px 0" id="recTimer">0:00</p>
-    <div class="actions">
-      <button class="btn-grey" id="recCancel">Cancel</button>
-      <button class="btn-primary" id="recStop">⏹ Stop</button>
-    </div>`);
-  const timer = setInterval(() => {
-    seconds++;
-    const el = $("recTimer");
-    if (el) el.textContent = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
-    if (seconds >= 60 && recorder.state === "recording") recorder.stop();
-  }, 1000);
-  recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
-  let cancelled = false;
-  recorder.onstop = () => {
-    clearInterval(timer);
-    stream.getTracks().forEach((t) => t.stop());
-    if (cancelled) { closeModal(); return; }
-    const type = recorder.mimeType || "audio/webm";
-    const blob = new Blob(chunks, { type });
-    const url = URL.createObjectURL(blob);
-    showModal(`
-      <h3>🎤 Voice message</h3>
-      <audio controls src="${url}" style="width:100%"></audio>
-      <div class="actions">
-        <button class="btn-grey" id="voiceCancel">Cancel</button>
-        <button class="btn-primary" id="voiceSend">Send voice message</button>
-      </div>`);
-    $("voiceCancel").onclick = () => { closeModal(); URL.revokeObjectURL(url); };
-    $("voiceSend").onclick = async () => {
-      const btn = $("voiceSend");
-      btn.disabled = true; btn.textContent = "Sending...";
-      try {
-        const ext = type.includes("mp4") ? "m4a" : type.includes("ogg") ? "ogg" : "webm";
-        const file = new File([blob], "voice-" + Date.now() + "." + ext, { type });
-        const path = `${state.user.id}/${Date.now()}-${file.name}`;
-        const { error: upErr } = await sb.storage.from("media").upload(path, file, { upsert: false });
-        if (upErr) throw upErr;
-        const { data } = sb.storage.from("media").getPublicUrl(path);
-        const { error } = await sb.from("messages").insert({
-          sender_id: state.user.id, receiver_id: state.activeChatId,
-          body: "🎤 Voice message", media_url: data.publicUrl, media_type: "audio",
-        });
-        if (error) throw error;
-        closeModal(); URL.revokeObjectURL(url);
-        toast("Voice message sent 🎤");
-        await loadMessages();
-      } catch (err) {
-        toast(err.message || "Voice message not sent. Please try again.");
-        btn.disabled = false; btn.textContent = "Send voice message";
-      }
-    };
+  voiceRec = { recorder, stream, chunks, cancelled: false, startedAt: 0, startX: e ? e.clientX : 0 };
+  recorder.ondataavailable = (ev) => { if (ev.data.size) chunks.push(ev.data); };
+  recorder.onstart = () => { voiceRec.startedAt = Date.now(); };
+  recorder.onstop = async () => {
+    const rec = voiceRec;
+    voiceRec = null;
+    clearInterval(rec.timer);
+    rec.stream.getTracks().forEach((t) => t.stop());
+    $("recBar").classList.remove("on");
+    $("chatText").closest(".chat-pill").style.display = "";
+    $("voiceBtn").classList.remove("recording");
+    if (rec.cancelled) { toast("Voice message cancelled"); return; }
+    const duration = (Date.now() - rec.startedAt) / 1000;
+    if (duration < 0.6 || !rec.chunks.length) {
+      toast("Hold the mic button and speak, release to send 🎤");
+      return;
+    }
+    const type = recorder.mimeType || mime || "audio/webm";
+    const blob = new Blob(rec.chunks, { type });
+    try {
+      const ext = type.includes("mp4") ? "m4a" : type.includes("ogg") ? "ogg" : "webm";
+      const file = new File([blob], "voice-" + Date.now() + "." + ext, { type });
+      const path = `${state.user.id}/${Date.now()}-${file.name}`;
+      const { error: upErr } = await sb.storage.from("media").upload(path, file, { upsert: false });
+      if (upErr) throw upErr;
+      const { data } = sb.storage.from("media").getPublicUrl(path);
+      const { error } = await sb.from("messages").insert({
+        sender_id: state.user.id, receiver_id: state.activeChatId,
+        body: "🎤 Voice message", media_url: data.publicUrl, media_type: "audio",
+      });
+      if (error) throw error;
+      await loadMessages();
+    } catch (err) {
+      toast(err.message || "Voice message not sent. Please try again.");
+    }
   };
-  $("recStop").onclick = () => { if (recorder.state === "recording") recorder.stop(); };
-  $("recCancel").onclick = () => {
-    cancelled = true;
-    if (recorder.state === "recording") recorder.stop();
-    else { clearInterval(timer); stream.getTracks().forEach((t) => t.stop()); closeModal(); }
-  };
-  recorder.start();
-};
-
-
+  /* Recording bar replaces the message box, like WhatsApp */
+  let bar = $("recBar");
+  if (!bar) {
+    bar = document.createElement("div");
+    bar.id = "recBar";
+    bar.innerHTML = `<span class="rec-dot"></span><span id="recTime">0:00</span>
+      <span class="muted" style="font-weight:400">‹ slide to cancel · release to send</span>`;
+    $("chatText").closest(".chat-pill").before(bar);
+  }
+  bar.classList.add("on");
+  $("chatText").closest(".chat-pill").style.display = "none";
+  $("voiceBtn").classList.add("recording");
+  if (navigator.vibrate) navigator.vibrate(60);
+  voiceRec.timer = setInterval(() => {
+    const sec = Math.floor((Date.now() - voiceRec.startedAt) / 1000);
+    const el = $("recTime");
+    if (el) el.textContent = Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
+    if (sec >= 60) stopVoiceRecord(false);
+  }, 250);
+  recorder.start(250);
+}
+function stopVoiceRecord(cancelled) {
+  if (!voiceRec) return;
+  voiceRec.cancelled = cancelled;
+  if (voiceRec.recorder.state === "recording") {
+    try { voiceRec.recorder.requestData(); } catch (err) {}
+    voiceRec.recorder.stop();
+  }
+}
+const voiceBtnEl = $("voiceBtn");
+voiceBtnEl.addEventListener("pointerdown", startVoiceRecord);
+voiceBtnEl.addEventListener("pointermove", (e) => {
+  if (voiceRec && e.clientX - voiceRec.startX < -90) stopVoiceRecord(true);
+});
+voiceBtnEl.addEventListener("pointerup", () => stopVoiceRecord(false));
+voiceBtnEl.addEventListener("pointercancel", () => stopVoiceRecord(true));
+voiceBtnEl.addEventListener("contextmenu", (e) => e.preventDefault());
 
 /* ---------- Chat settings menu (⋮ like WhatsApp) ---------- */
 function chatSettings() {
