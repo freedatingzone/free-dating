@@ -151,6 +151,9 @@
   .chat-row .avatar{width:50px;height:50px;font-size:20px;flex:0 0 auto}
   .chat-row .grow{flex:1;min-width:0}
   .chat-row .person-name{font-size:16.5px;font-weight:600;color:#111b21}
+  .pw-wrap{position:relative}
+  .pw-wrap input{padding-right:52px}
+  .pw-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:0;font-size:21px;cursor:pointer;padding:8px;border-radius:50%}
   .chat-del-btn{background:none;border:0;font-size:19px;color:#8696a0;cursor:pointer;padding:10px 8px;border-radius:50%;flex:0 0 auto}
   .chat-del-btn:active{background:#f0f2f5}
   .chat-row .person-meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#667781;font-size:13.5px}
@@ -228,7 +231,7 @@
         <label for="loginEmail">Email</label>
         <input id="loginEmail" type="email" autocomplete="email" placeholder="you@example.com" required>
         <label for="loginPassword">Password</label>
-        <input id="loginPassword" type="password" autocomplete="current-password" placeholder="Your password" required>
+        <div class="pw-wrap"><input id="loginPassword" type="password" autocomplete="current-password" placeholder="Your password" required><button type="button" class="pw-eye" data-pw="loginPassword" title="Show password">👁️</button></div>
         <button class="btn-main" type="submit" id="loginSubmit">Log in</button>
         <div class="center"><button type="button" class="link-btn" id="forgotBtn">Forgot password?</button></div>
       </form>
@@ -240,7 +243,7 @@
         <label for="signupEmail">Email</label>
         <input id="signupEmail" type="email" autocomplete="email" placeholder="you@example.com" required>
         <label for="signupPassword">Password (at least 8 characters)</label>
-        <input id="signupPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Make a strong password" required>
+        <div class="pw-wrap"><input id="signupPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Make a strong password" required><button type="button" class="pw-eye" data-pw="signupPassword" title="Show password">👁️</button></div>
         <label for="signupAge">Your age (18+ only)</label>
         <input id="signupAge" type="number" min="18" max="110" inputmode="numeric" placeholder="e.g. 25" required>
         <button class="btn-main" type="submit" id="signupSubmit">Create free account</button>
@@ -2284,6 +2287,18 @@ window.addEventListener("popstate", () => {
     closeChat();
     refresh();
   }
+});
+
+/* Show / hide password eye */
+document.querySelectorAll(".pw-eye").forEach((btn) => {
+  btn.onclick = () => {
+    const input = $(btn.dataset.pw);
+    const show = input.type === "password";
+    input.type = show ? "text" : "password";
+    btn.textContent = show ? "🙈" : "👁️";
+    btn.title = show ? "Hide password" : "Show password";
+    input.focus();
+  };
 });
 
 /* ---------- Invite friends ---------- */
