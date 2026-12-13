@@ -222,7 +222,7 @@
   .private-grid .pp button{position:absolute;top:4px;right:4px;background:rgba(0,0,0,.65);color:#fff;border:0;border-radius:999px;width:28px;height:28px;cursor:pointer}
   .chat-banner{margin:8px auto 0;padding:6px 14px;border-radius:999px;background:#fdf3c6;border:0;font-size:12.5px;line-height:1.35;color:#54656f;text-align:center;max-width:92%;box-shadow:0 1px 2px rgba(11,20,26,.14);transition:opacity .5s}
   .chat-banner button{margin:6px auto 2px;display:block;padding:8px 16px;border-radius:999px;font-size:13px}
-  .emoji-panel{display:flex;flex-wrap:wrap;gap:4px;padding:10px 12px;border-top:1px solid #f5e3ec;background:#fff}
+  .emoji-panel{max-height:260px;overflow-y:auto;padding:8px 10px;border-top:1px solid #f5e3ec;background:#fff}.emoji-cat{font-size:12px;font-weight:700;color:#888;margin:8px 2px 4px}.emoji-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:2px}
   .emoji-panel button{background:none;border:0;font-size:24px;padding:4px;cursor:pointer;border-radius:8px}
   .emoji-panel button:hover{background:#fdeef4}
   .bubble audio{width:220px;max-width:100%;display:block}
@@ -1903,12 +1903,25 @@ async function loadMessages() {
   const box = $("messagesBox");
   state.currentMessages = data || [];
   /* Private chat photos/voice/songs: make short-lived links only for the two people in chat */
+  state.signedCache = state.signedCache || {};
   for (const m of state.currentMessages) {
     if (m.media_path && !m.view_once && !m.media_url) {
-      const { data: signed } = await sb.storage.from("chat-media").createSignedUrl(m.media_path, 3600);
-      if (signed) m.media_url = signed.signedUrl;
+      if (state.signedCache[m.media_path]) {
+        m.media_url = state.signedCache[m.media_path];
+      } else {
+        const { data: signed } = await sb.storage.from("chat-media").createSignedUrl(m.media_path, 3600);
+        if (signed) { m.media_url = signed.signedUrl; state.signedCache[m.media_path] = signed.signedUrl; }
+      }
     }
   }
+  /* Don't redraw the same chat again and again (images flicker) */
+  const sig = state.currentMessages.map((m) => m.id + (m.read_at ? "r" : "") + (m.viewed_at ? "v" : "")).join(",");
+  if (sig === state.lastMsgSig && box.innerHTML) {
+    const myCount0 = state.currentMessages.filter((m) => m.sender_id === me).length;
+    updateChatBanner(otherId, myCount0);
+    return;
+  }
+  state.lastMsgSig = sig;
   if (error) { box.innerHTML = `<p class="muted center">Could not load messages.</p>`; return; }
   box.innerHTML = (data && data.length)
     ? data.map((m) => {
@@ -2236,8 +2249,20 @@ async function openViewOncePhoto(messageId) {
 
 
 /* ---------- Emoji picker ---------- */
-const EMOJIS = ["😊","😂","❤️","😍","😘","🥰","😎","🤔","😢","😭","😡","👍","👏","🙏","🔥","🎉","💖","💌","🌹","☕","🍔","⚽","🎵","✈️","🏠","💼","📷","🎤","👋","🤝","💪","🌙","☀️","⭐","🍀","💯","🙈","😴","🤗","😇"];
-$("emojiPanel").innerHTML = EMOJIS.map((e) => `<button type="button" data-emoji="${e}">${e}</button>`).join("");
+const EMOJI_CATS = [
+  ["Smileys", "😀😃😄😁😆😅🤣😂🙂🙃😉😊😇🥰😍🤩😘😗☺️😚😙🥲😋😛😜🤪😝🤑🤗🤭🤫🤔🤐🤨😐😑😶😏😒🙄😬🤥😌😔😪🤤😴😷🤒🤕🤢🤮🤧🥵🥶🥴😵🤯🤠🥳🥸😎🤓🧐😕😟🙁☹️😮😯😲😳🥺😦😧😨😰😥😢😭😱😖😣😞😓😩😫🥱😤😡😠🤬😈👿💀☠️💩🤡👹👺👻👽👾🤖😺😸😹😻😼😽🙀😿😾"],
+  ["People", "👋🤚🖐️✋🖖👌🤌🤏✌️🤞🤟🤘🤙👈👉👆🖕👇☝️👍👎✊👊🤛🤜👏🙌👐🤲🤝🙏✍️💅🤳💪🦾🦿🦵🦶👂🦻👃🧠🫀🫁🦷🦴👀👁️👅👄💋🩸👶🧒👦👧🧑👱👨🧔👩🧓👴👵🙍🙎🙅🙆💁🙋🧏🙇🤦🤷👮🕵️💂🥷👷🤴👸👳👲🧕🤵👰🤰🤱👼🎅🤶🦸🦹🧙🧚🧛🧜🧝🧞🧟💆💇🚶🧍🧎🏃💃🕺🕴️👯🧖🧗🤺🏇⛷️🏂🏌️🏄🚣🏊⛹️🏋️🚴🤸🤼🤽🤾🤹🧘🛀🛌"],
+  ["Animals & nature", "🐶🐱🐭🐹🐰🦊🐻🐼🐻‍❄️🐨🐯🦁🐮🐷🐽🐸🐵🙈🙉🙊🐒🐔🐧🐦🐤🦆🦅🦉🦇🐺🐗🐴🦄🐝🪱🐛🦋🐌🐞🐜🪰🪲🪳🦟🦗🕷️🕸️🦂🐢🐍🦎🦖🦕🐙🦑🦐🦞🦀🐡🐠🐟🐬🐳🐋🦈🐊🐅🐆🦓🦍🦧🐘🦛🦏🐪🐫🦒🦘🦬🐃🐂🐄🐎🐖🐏🐑🦙🐐🦌🐕🐩🦮🐕‍🦺🐈🐈‍⬛🪶🐓🦃🦤🦚🦜🦢🦩🕊️🐇🦝🦨🦦🦥🐁🐀🐿️🦔🌵🎄🌲🌳🌴🪵🌱🌿☘️🍀🎍🪴🎋🍃🍂🍁🍄🐚🪨🌾💐🌷🌹🥀🌺🌸🌼🌻🌞🌝🌛🌜🌚🌕🌖🌗🌘🌑🌒🌓🌔🌙🌎🌍🌏🪐💫⭐🌟✨⚡☄️💥🔥🌪️🌈☀️🌤️⛅🌥️☁️🌦️🌧️⛈️🌩️🌨️❄️☃️⛄🌬️💨💧💦☔☂️🌊🌫️"],
+  ["Food & drink", "🍏🍎🍐🍊🍋🍌🍉🍇🍓🫐🍈🍒🍑🥭🍍🥥🥝🍅🍆🥑🥦🥬🥒🌶️🫑🌽🥕🫒🧄🧅🥔🍠🫘🥐🥯🍞🥖🥨🧀🥚🍳🧈🥞🧇🥓🥩🍗🍖🦴🌭🍔🍟🍕🫓🥪🥙🧆🌮🌯🫔🥗🥘🫕🥫🍝🍜🍲🍛🍣🍱🥟🦪🍤🍙🍚🍘🍥🥠🥮🍢🍡🍧🍨🍦🥧🧁🍰🎂🍮🍭🍬🍫🍿🍩🍪🌰🥜🍯🥛🍼🫖☕🍵🧃🥤🧋🍶🍺🍻🥂🍷🥃🍸🍹🧉🍾🧊🥄🍴🍽️🥣🥡🥢🧂"],
+  ["Activities", "⚽🏀🏈⚾🥎🎾🏐🏉🥏🎱🪀🏓🏸🏒🏑🥍🏏🪃🥅⛳🪁🏹🎣🤿🥊🥋🎽🛹🛼🛷⛸️🥌🎿⛷️🏂🪂🏋️🤼🤸⛹️🤺🤾🏌️🏇🧘🏄🏊🚣🧗🚴🚵🎪🎭🎨🎬🎤🎧🎼🎹🥁🪘🎷🎺🪗🎸🪕🎻🎲♟️🎯🎳🎮🎰🧩"],
+  ["Travel & places", "🚗🚕🚙🚌🚎🏎️🚓🚑🚒🚐🛻🚚🚛🚜🦽🦼🛴🚲🛵🏍️🛺🚨🚔🚍🚘🚖🚡🚠🚟🚃🚋🚞🚝🚄🚅🚈🚂🚆🚇🚊🚉✈️🛫🛬🪂💺🚁🚟🛰️🚀🛸🛶⛵🚤🛥️🛳️⛴️🚢⚓🪝⛽🚧🚦🚥🗺️🗿🗽🗼🏰🏯🏟️🎡🎢🎠⛲⛱️🏖️🏝️🏜️🌋⛰️🏔️🗻🏕️⛺🏠🏡🏘️🏚️🏗️🏭🏢🏬🏣🏤🏥🏦🏨🏪🏫🏩💒🏛️⛪🕌🕍🛕🕋⛩️🛤️🛣️🗾🎑🏞️🌅🌄🌠🎇🎆🌇🌆🏙️🌃🌌🌉🌁"],
+  ["Objects", "⌚📱📲💻⌨️🖥️🖨️🖱️🖲️🕹️🗜️💽💾💿📀📼📷📸📹🎥📽️🎞️📞☎️📟📠📺📻🎙️🎚️🎛️🧭⏱️⏲️⏰🕰️⌛⏳📡🔋🔌💡🔦🕯️🪔🧯🛢️💸💵💴💶💷🪙💰💳💎⚖️🪜🧰🔧🔨⚒️🛠️⛏️🪚🔩⚙️🪤🧱⛓️🧲🔫💣🧨🪓🔪🗡️⚔️🛡️🚬⚰️🪦⚱️🏺🔮📿🧿💈⚗️🔭🔬🕳️🩹🩺💊💉🩸🧬🦠🧫🧪🌡️🧹🪠🧺🧻🚽🚰🚿🛁🛀🧼🪥🪒🧽🪣🧴🛎️🔑🗝️🚪🪑🛋️🛏️🛌🧸🪆🖼️🪞🪟🛍️🛒🎁🎈🎏🎀🪄🪅🎊🎉🎎🏮🎐🧧✉️📩📨📧💌📥📤📦🏷️🪧📪📫📬📭📮📯📜📃📄📑🧾📊📈📉🗒️🗓️📆📅🗑️📇🗃️🗳️🗄️📋📁📂🗂️🗞️📰📓📔📒📕📗📘📙📚📖🔖🧷🔗📎🖇️📐📏🧮📌📍✂️🖊️🖋️✒️🖌️🖍️📝✏️🔍🔎🔏🔐🔒🔓"],
+  ["Symbols & hearts", "❤️🧡💛💚💙💜🖤🤍🤎💔❣️💕💞💓💗💖💘💝💟☮️✝️☪️🕉️☸️✡️🔯🕎☯️☦️🛐⛎♈♉♊♋♌♍♎♏♐♑♒♓🆔⚛️🉑☢️☣️📴📳🈶🈚🈸🈺🈷️✴️🆚💮🉐㊙️㊗️🈴🈵🈹🈲🅰️🅱️🆎🆑🅾️🆘❌⭕🛑⛔📛🚫💯💢♨️🚷🚯🚳🚱🔞📵🚭❗❕❓❔‼️⁉️🔅🔆〽️⚠️🚸🔱⚜️🔰♻️✅🈯💹❇️✳️❎🌐💠Ⓜ️🌀💤🏧🚾♿🅿️🈳🈂️🛂🛃🛄🛅🚹🚺🚼⚧️🚻🚮🎦📶🈁🔣ℹ️🔤🔡🔠🆖🆗🆙🆒🆕🆓0️⃣1️⃣2️⃣3️⃣4️⃣5️⃣6️⃣7️⃣8️⃣9️⃣🔟🔢#️⃣*️⃣⏏️▶️⏸️⏯️⏹️⏺️⏭️⏮️⏩⏪⏫⏬◀️🔼🔽➡️⬅️⬆️⬇️↗️↘️↙️↖️↕️↔️↪️↩️⤴️⤵️🔀🔁🔂🔄🔃🎵🎶➕➖➗✖️♾️💲💱™️©️®️〰️➰➿🔚🔙🔛🔝🔜✔️☑️🔘🔴🟠🟡🟢🔵🟣⚫⚪🟤🔺🔻🔸🔹🔶🔷🔳🔲▪️▫️◾◽◼️◻️🟥🟧🟨🟩🟦🟪⬛⬜🟫🔈🔇🔉🔊🔔🔕📣📢💬💭🗯️♠️♣️♥️♦️🃏🀄🎴🕐🕑🕒🕓🕔🕕🕖🕗🕘🕙🕚🕛"],
+];
+$("emojiPanel").innerHTML = EMOJI_CATS.map(([cat, list]) =>
+  `<div class="emoji-cat">${cat}</div><div class="emoji-grid">` +
+  [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(list)].map((x) => x.segment).filter((e) => e.trim()).map((e) => `<button type="button" data-emoji="${e}">${e}</button>`).join("") +
+  `</div>`).join("");
 $("emojiBtn").onclick = () => $("emojiPanel").classList.toggle("hidden");
 $("emojiPanel").addEventListener("click", (e) => {
   const b = e.target.closest("[data-emoji]");
