@@ -156,8 +156,8 @@
   .private-grid .pp{position:relative}
   .private-grid img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;display:block;background:#fdeef4}
   .private-grid .pp button{position:absolute;top:4px;right:4px;background:rgba(0,0,0,.65);color:#fff;border:0;border-radius:999px;width:28px;height:28px;cursor:pointer}
-  .chat-banner{margin:10px 12px 0;padding:12px 14px;border-radius:14px;background:#fff4f8;border:1px solid #f5c6da;font-size:14px;line-height:1.45}
-  .chat-banner button{margin-top:8px;width:100%;padding:11px}
+  .chat-banner{margin:8px auto 0;padding:6px 14px;border-radius:999px;background:#fdf3c6;border:0;font-size:12.5px;line-height:1.35;color:#54656f;text-align:center;max-width:92%;box-shadow:0 1px 2px rgba(11,20,26,.14);transition:opacity .5s}
+  .chat-banner button{margin:6px auto 2px;display:block;padding:8px 16px;border-radius:999px;font-size:13px}
   .emoji-panel{display:flex;flex-wrap:wrap;gap:4px;padding:10px 12px;border-top:1px solid #f5e3ec;background:#fff}
   .emoji-panel button{background:none;border:0;font-size:24px;padding:4px;cursor:pointer;border-radius:8px}
   .emoji-panel button:hover{background:#fdeef4}
@@ -1471,6 +1471,7 @@ async function openChat(otherId) {
 
 function closeChat() {
   state.activeChatId = null;
+  state.bannerShownFor = null;
   $("chatPanel").classList.add("hidden");
   $("chatList").classList.remove("hidden");
   stopChatRealtime();
@@ -1497,12 +1498,23 @@ function updateChatBanner(otherId, myCount) {
   } else {
     btn = `<button class="btn-primary" id="chatFollowBtn">💌 Follow — send request to chat without limit</button>`;
   }
-  banner.innerHTML = left > 0
-    ? `💬 Direct messages: you can send <b>${left} more</b> message${left === 1 ? "" : "s"}.
-       To keep chatting after that, follow each other.${btn}`
-    : `🔔 You have sent your <b>4 direct messages</b>.
-       If you want to continue this chat, follow each other — after they accept, you can chat as much as you like.${btn}`;
+  if (left > 0) {
+    /* Small notice once when the chat opens, then it goes away by itself */
+    if (state.bannerShownFor === otherId) { banner.classList.add("hidden"); return; }
+    state.bannerShownFor = otherId;
+    banner.innerHTML = `💬 ${left} free message${left === 1 ? "" : "s"} · Follow each other for unlimited chat`;
+    banner.classList.remove("hidden");
+    banner.style.opacity = "1";
+    clearTimeout(state.bannerTimer);
+    state.bannerTimer = setTimeout(() => {
+      banner.style.opacity = "0";
+      setTimeout(() => banner.classList.add("hidden"), 550);
+    }, 4000);
+    return;
+  }
+  banner.innerHTML = `🔔 4 free messages done · Follow each other to keep chatting${btn}`;
   banner.classList.remove("hidden");
+  banner.style.opacity = "1";
   const followBtn = $("chatFollowBtn");
   if (followBtn) {
     followBtn.onclick = async () => {
