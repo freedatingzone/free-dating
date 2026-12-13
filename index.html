@@ -130,10 +130,13 @@
   body.chat-open main{padding:0}
   .chat-head{position:relative}
   .chat-menu-btn{margin-left:auto;background:none;border:0;font-size:24px;line-height:1;color:#54656f;cursor:pointer;padding:6px 10px;border-radius:50%}
-  .chat-menu{position:absolute;top:52px;right:10px;background:#fff;border-radius:12px;box-shadow:0 4px 18px rgba(11,20,26,.28);z-index:90;min-width:240px;padding:6px 0;overflow:hidden}
-  .chat-menu button{display:block;width:100%;text-align:left;background:none;border:0;padding:13px 18px;font-size:15px;color:#111b21;cursor:pointer}
+  .chat-menu{position:absolute;top:54px;right:6px;background:#fff;border-radius:14px;box-shadow:0 4px 18px rgba(11,20,26,.3);z-index:90;width:min(272px,82vw);padding:6px 0;overflow:hidden}
+  .chat-menu button{display:block;width:100%;text-align:left;background:none;border:0;padding:14px 20px;font-size:15.5px;color:#111b21;cursor:pointer}
   .chat-menu button:active{background:#f0f2f5}
   .chat-menu .menu-note{padding:8px 18px;font-size:12.5px;color:#667781;border-top:1px solid #f0f2f5}
+  .media-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:12px}
+  .media-grid img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px}
+  .bubble.search-hit{outline:3px solid #f5c518}
   .lock-gate{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:#efeae2}
   .lock-gate .big{font-size:52px}
   .lock-gate input{max-width:220px;text-align:center;font-size:22px;letter-spacing:8px}
@@ -1479,12 +1482,15 @@ function renderChatList() {
   const direct = [...state.directPartners]
     .filter((id) => !matchedIds.has(id))
     .map((id) => profileById(id)).filter(Boolean);
-  const people = [...matched, ...direct];
+  const set = chatSettings();
+  const favs = set.favouriteChats || [];
+  const people = [...matched, ...direct]
+    .sort((a, b) => (favs.includes(b.id) ? 1 : 0) - (favs.includes(a.id) ? 1 : 0));
   $("chatList").innerHTML = people.length ? people.map((p) => `
     <div class="chat-row" data-action="open-chat" data-id="${p.id}">
       ${avatarHtml(p)}
       <div class="grow">
-        <div class="person-name">${esc(p.name)}${p.age ? ", " + p.age : ""}</div>
+        <div class="person-name">${esc(p.name)}${p.age ? ", " + p.age : ""}${favs.includes(p.id) ? " ⭐" : ""}${(set.mutedChats || []).includes(p.id) ? " 🔕" : ""}</div>
         <div class="person-meta">${esc(p.city || "Tap to chat")}</div>
       </div>
     </div>`).join("")
@@ -1643,6 +1649,7 @@ async function loadMessages() {
     .or(`and(sender_id.eq.${me},receiver_id.eq.${otherId}),and(sender_id.eq.${otherId},receiver_id.eq.${me})`)
     .order("created_at", { ascending: true }).limit(300);
   const box = $("messagesBox");
+  state.currentMessages = data || [];
   if (error) { box.innerHTML = `<p class="muted center">Could not load messages.</p>`; return; }
   box.innerHTML = (data && data.length)
     ? data.map((m) => {
@@ -1669,7 +1676,7 @@ async function loadMessages() {
         } else {
           inner = esc(m.body);
         }
-        return `<div class="bubble ${m.sender_id === me ? "me" : "them"}">${inner}${time}</div>`;
+        return `<div class="bubble ${m.sender_id === me ? "me" : "them"}" data-mid="${m.id}">${inner}${time}</div>`;
       }).join("")
     : `<p class="muted center">Say hello 👋 Be kind and respectful.</p>`;
   box.querySelectorAll("[data-view-once]").forEach((b) => {
@@ -1970,16 +1977,20 @@ $("chatMenuBtn").onclick = (e) => {
   const set = chatSettings();
   const days = set.autoDeleteDays || 3;
   const locked = !!lockedChats()[otherId];
+  const muted = (set.mutedChats || []).includes(otherId);
+  const fav = (set.favouriteChats || []).includes(otherId);
   menu.innerHTML = `
-    <button data-menu="lock">${locked ? "🔓 Remove chat lock" : "🔒 Lock this chat (PIN)"}</button>
-    <button data-menu="timing">⏱ Auto-delete: ${days} day${days === 1 ? "" : "s"}</button>
-    <button data-menu="exit">${set.deleteOnExit ? "✅" : "⬜"} Delete chat when I go back</button>
-    <button data-menu="shot">${set.screenshotAlert === false ? "⬜" : "✅"} Screenshot alert</button>
-    <button data-menu="clear">🧹 Clear this chat</button>
-    <div class="menu-note">Screenshot alert works where the phone/browser allows it. Some phones do not tell websites about screenshots.</div>`;
+    <button data-menu="contact">View contact</button>
+    <button data-menu="search">Search</button>
+    <button data-menu="favourite">${fav ? "Remove from favourites" : "Add to favourites"}</button>
+    <button data-menu="media">Media, links and docs</button>
+    <button data-menu="mute">${muted ? "Unmute notifications" : "Mute notifications"}</button>
+    <button data-menu="timing">Disappearing messages</button>
+    <button data-menu="invite">Invite friends</button>
+    <button data-menu="more">More</button>`;
   menu.classList.toggle("hidden");
   menu.querySelectorAll("[data-menu]").forEach((b) => {
-    b.onclick = () => { menu.classList.add("hidden"); chatMenuAction(b.dataset.menu); };
+    b.onclick = () => { menu.classList.add("hidden"); chatMenuAction2(b.dataset.menu); };
   });
 };
 document.addEventListener("click", (e) => {
@@ -1987,6 +1998,102 @@ document.addEventListener("click", (e) => {
     $("chatMenu").classList.add("hidden");
   }
 });
+
+
+async function chatMenuAction2(action) {
+  const otherId = state.activeChatId;
+  const set = chatSettings();
+  const person = profileById(otherId);
+  if (action === "contact") {
+    showModal(`
+      <div class="center">
+        ${person && person.photo_url ? `<img src="${esc(person.photo_url)}" style="width:110px;height:110px;border-radius:50%;object-fit:cover">` : `<div class="avatar" style="width:110px;height:110px;font-size:44px;margin:0 auto">${esc(((person && person.name) || "?").charAt(0).toUpperCase())}</div>`}
+        <h3 style="margin:12px 0 4px">${esc((person && person.name) || "Chat")}${person && person.age ? ", " + person.age : ""}</h3>
+        <p class="muted">${esc((person && person.city) || "")}</p>
+        <p>${esc((person && person.bio) || "No bio yet.")}</p>
+      </div>
+      <div class="actions"><button class="btn-grey" id="contactClose">Close</button></div>`);
+    $("contactClose").onclick = closeModal;
+  } else if (action === "search") {
+    showModal(`
+      <h3>Search in this chat</h3>
+      <input id="chatSearchInput" type="text" placeholder="Type a word...">
+      <p class="muted" id="chatSearchResult"></p>
+      <div class="actions">
+        <button class="btn-grey" id="searchClose">Close</button>
+        <button class="btn-primary" id="searchGo">Search</button>
+      </div>`);
+    $("searchClose").onclick = closeModal;
+    $("searchGo").onclick = () => {
+      const q = $("chatSearchInput").value.trim().toLowerCase();
+      document.querySelectorAll(".bubble.search-hit").forEach((b) => b.classList.remove("search-hit"));
+      if (!q) return;
+      const hits = (state.currentMessages || []).filter((m) => (m.body || "").toLowerCase().includes(q));
+      $("chatSearchResult").textContent = hits.length
+        ? hits.length + " message(s) found. Showing the first one."
+        : "No messages found.";
+      if (hits.length) {
+        closeModal();
+        const el = document.querySelector(`[data-mid="${hits[0].id}"]`);
+        if (el) { el.classList.add("search-hit"); el.scrollIntoView({ behavior: "smooth", block: "center" }); }
+      }
+    };
+  } else if (action === "favourite") {
+    set.favouriteChats = set.favouriteChats || [];
+    if (set.favouriteChats.includes(otherId)) {
+      set.favouriteChats = set.favouriteChats.filter((id) => id !== otherId);
+      toast("Removed from favourites");
+    } else {
+      set.favouriteChats.push(otherId);
+      toast("Added to favourites ⭐");
+    }
+    saveChatSettings(set);
+    renderChatList();
+  } else if (action === "media") {
+    const msgs = state.currentMessages || [];
+    const photos = msgs.filter((m) => m.media_url && m.media_type !== "audio");
+    const links = [];
+    msgs.forEach((m) => {
+      const found = (m.body || "").match(/https?:\/\/\S+/g);
+      if (found) links.push(...found);
+    });
+    showModal(`
+      <h3>Media, links and docs</h3>
+      ${photos.length ? `<div class="media-grid">${photos.map((m) => `<img src="${esc(m.media_url)}" alt="Photo">`).join("")}</div>`
+        : `<p class="muted">No photos in this chat yet.</p>`}
+      ${links.length ? `<p style="margin-top:14px"><b>Links</b></p>` + links.map((l) => `<p><a href="${esc(l)}" target="_blank" rel="noopener">${esc(l)}</a></p>`).join("") : ""}
+      <div class="actions"><button class="btn-grey" id="mediaClose">Close</button></div>`);
+    $("mediaClose").onclick = closeModal;
+  } else if (action === "mute") {
+    set.mutedChats = set.mutedChats || [];
+    if (set.mutedChats.includes(otherId)) {
+      set.mutedChats = set.mutedChats.filter((id) => id !== otherId);
+      toast("Notifications on 🔔");
+    } else {
+      set.mutedChats.push(otherId);
+      toast("Notifications muted 🔕");
+    }
+    saveChatSettings(set);
+    renderChatList();
+  } else if (action === "invite") {
+    document.querySelector(".invite-open").click();
+  } else if (action === "more") {
+    const menu = $("chatMenu");
+    const locked = !!lockedChats()[otherId];
+    menu.innerHTML = `
+      <button data-menu="lock">${locked ? "Remove chat lock" : "Chat lock (PIN)"}</button>
+      <button data-menu="exit">${set.deleteOnExit ? "✅" : "⬜"} Delete chat when I go back</button>
+      <button data-menu="shot">${set.screenshotAlert === false ? "⬜" : "✅"} Screenshot alert</button>
+      <button data-menu="clear">Clear chat</button>
+      <div class="menu-note">Screenshot alert works where the phone/browser allows it. Some phones do not tell websites about screenshots.</div>`;
+    menu.classList.remove("hidden");
+    menu.querySelectorAll("[data-menu]").forEach((b) => {
+      b.onclick = () => { menu.classList.add("hidden"); chatMenuAction(b.dataset.menu); };
+    });
+  } else {
+    chatMenuAction(action);
+  }
+}
 
 async function chatMenuAction(action) {
   const otherId = state.activeChatId;
