@@ -215,7 +215,8 @@
         <input id="signupEmail" type="email" autocomplete="email" placeholder="you@example.com" required>
         <label for="signupPassword">Password (at least 8 characters)</label>
         <input id="signupPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Make a strong password" required>
-        <p class="muted center" style="margin:12px 0 0">Adults 18+ only. Be kind and respectful to everyone.</p>
+        <label for="signupAge">Your age (18+ only)</label>
+        <input id="signupAge" type="number" min="18" max="110" inputmode="numeric" placeholder="e.g. 25" required>
         <button class="btn-main" type="submit" id="signupSubmit">Create free account</button>
       </form>
 
@@ -549,6 +550,9 @@ $("signupForm").addEventListener("submit", async (e) => {
   if (!name) return authNotice("Please write your name.");
   if (!email) return authNotice("Please write your email.");
   if (!password || password.length < 8) return authNotice("Password must be at least 8 characters.");
+  const age = parseInt($("signupAge").value, 10);
+  if (!age || age < 18) return authNotice("Sorry, DatingSpark is only for adults. You must be 18 or older to join.");
+  if (age > 110) return authNotice("Please check your age.");
 
   const btn = $("signupSubmit");
   btn.disabled = true; btn.textContent = "Creating account...";
@@ -557,7 +561,7 @@ $("signupForm").addEventListener("submit", async (e) => {
       email, password,
       options: {
         emailRedirectTo: window.location.origin + window.location.pathname,
-        data: { name },
+        data: { name, age },
       },
     });
     if (error && /failed to fetch|network|load failed/i.test(error.message || "")) {
@@ -566,7 +570,7 @@ $("signupForm").addEventListener("submit", async (e) => {
         email, password,
         options: {
           emailRedirectTo: window.location.origin + window.location.pathname,
-          data: { name },
+          data: { name, age },
         },
       }));
     }
@@ -2006,7 +2010,7 @@ async function handleSession(session) {
       const meta = session.user.user_metadata || {};
       if (meta.name) {
         const { data: created, error: createErr } = await sb.from("profiles")
-          .insert({ id: session.user.id, name: meta.name, age: null })
+          .insert({ id: session.user.id, name: meta.name, age: meta.age || null })
           .select().single();
         if (!createErr && created) {
           state.myProfile = created;
