@@ -2594,7 +2594,11 @@ $("alertBtn").onclick = async () => {
   if ("Notification" in window && Notification.permission === "default") {
     await Notification.requestPermission();
   }
-  if ("Notification" in window && Notification.permission === "granted") {
+  if (!("Notification" in window)) {
+    toast("This browser does not support notifications. Please open in Chrome.");
+  } else if (Notification.permission === "denied") {
+    toast("Notifications are blocked for this site. Open browser settings > Site settings > Notifications > Allow, then tap again.");
+  } else if (Notification.permission === "granted") {
     const ok = await setupPushAlerts();
     toast(ok
       ? "Alerts ON 🔔 Only a ring will come — no message will show."
