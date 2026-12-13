@@ -1004,6 +1004,25 @@ async function loadData() {
 /* ---------- Auto-delete: chat messages older than 3 days ----------
    Keeps storage free. The name list stays (conversations table),
    so people can start chatting again any time. */
+async function adminCleanupOldFiles() {
+  if (!state.myProfile || !state.myProfile.is_admin || state.adminCleanupDone) return;
+  state.adminCleanupDone = true;
+  const cutoff = Date.now() - 3 * 24 * 60 * 60 * 1000;
+  for (const bucket of ["chat-media", "once"]) {
+    try {
+      const { data: folders } = await sb.storage.from(bucket).list("", { limit: 100 });
+      for (const folder of folders || []) {
+        if (!folder.name || folder.id) continue;
+        const { data: files } = await sb.storage.from(bucket).list(folder.name, { limit: 1000 });
+        const old = (files || [])
+          .filter((f) => f.created_at && new Date(f.created_at).getTime() < cutoff)
+          .map((f) => folder.name + "/" + f.name);
+        if (old.length) await sb.storage.from(bucket).remove(old);
+      }
+    } catch (err) { /* best effort */ }
+  }
+}
+
 async function cleanupOldChats() {
   if (!state.user || state.cleanupDone) return;
   state.cleanupDone = true;
@@ -1034,7 +1053,7 @@ async function cleanupOldChats() {
 
 async function refresh() {
   heartbeat();
-  cleanupOldChats();
+  cleanupOldChats(); adminCleanupOldFiles();
   try { await loadData(); renderAll(); }
   catch (err) { toast(err.message || "Could not load. Check your internet."); }
 }
@@ -2437,7 +2456,10 @@ async function pickSongTogether() {
   const otherId = state.activeChatId;
   const input = document.createElement("input");
   input.type = "file"; input.accept = "audio/*";
+  state.pickingFile = true;
+  setTimeout(() => { state.pickingFile = false; }, 120000);
   input.onchange = async () => {
+    state.pickingFile = false;
     const file = input.files && input.files[0];
     if (!file) return;
     if (file.size > 10 * 1024 * 1024) { toast("Song is too big. Max 10MB."); return; }
@@ -2719,6 +2741,7 @@ function deleteChatOnExitNow() {
 window.addEventListener("pagehide", deleteChatOnExitNow);
 window.addEventListener("beforeunload", deleteChatOnExitNow);
 window.addEventListener("popstate", () => {
+  if (state.pickingFile) return;
   if (document.body.classList.contains("chat-open")) {
     deleteChatOnExitNow();
     closeChat();
