@@ -2330,24 +2330,36 @@ function updateAlertBtn() {
   if (!("Notification" in window)) {
     btn.textContent = "🔔 Alerts are not supported on this browser";
     btn.disabled = true;
-  } else if (Notification.permission === "granted") {
-    btn.textContent = "🔔 Message alerts are ON";
+  } else if (Notification.permission === "granted" && !chatSettings().pushAlertsOff) {
+    btn.textContent = "🔔 Message alerts are ON — tap to turn off";
   } else if (Notification.permission === "denied") {
     btn.textContent = "🔕 Alerts are blocked in browser settings";
   }
 }
 $("alertBtn").onclick = async () => {
+  const set = chatSettings();
+  if (!set.pushAlertsOff && "Notification" in window && Notification.permission === "granted") {
+    /* Already on: this tap turns alerts OFF */
+    set.pushAlertsOff = true;
+    saveChatSettings(set);
+    await stopPushAlerts();
+    updateAlertBtn();
+    toast("Message alerts OFF 🔕");
+    return;
+  }
+  set.pushAlertsOff = false;
+  saveChatSettings(set);
   ringSound();
   if ("Notification" in window && Notification.permission === "default") {
     await Notification.requestPermission();
   }
-  updateAlertBtn();
   if ("Notification" in window && Notification.permission === "granted") {
-    new Notification("DatingSpark 💌", {
-      body: "Message alerts are on. Message text is never shown here.",
-      tag: "datingspark-alerts",
-    });
+    const ok = await setupPushAlerts();
+    toast(ok
+      ? "Alerts ON 🔔 Only a ring will come — no message will show."
+      : "Alerts ON for this tab 🔔");
   }
+  updateAlertBtn();
 };
 function notifyNewMessage() {
   ringSound();
@@ -2372,6 +2384,47 @@ function startInboxAlerts() {
         refresh();
       })
     .subscribe();
+}
+
+
+/* ---------- Push alerts (website closed): ring only, nothing shown ---------- */
+const VAPID_PUBLIC_KEY = "BAVqIwDdEBRnEHfcLY9wduVt5HjkiupOtI8v81eqxsOVG42OtnWBCofy_bBOvoOkfvBdHKT4tnVB0-cDBfwPN0E";
+function urlBase64ToUint8Array(base64String) {
+  const padding = "=".repeat((4 - base64String.length % 4) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const raw = atob(base64);
+  return Uint8Array.from([...raw].map((c) => c.charCodeAt(0)));
+}
+async function setupPushAlerts() {
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) return false;
+  if (chatSettings().pushAlertsOff) return false;
+  try {
+    const reg = await navigator.serviceWorker.register("sw.js");
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
+      });
+    }
+    const json = sub.toJSON();
+    await sb.from("push_subscriptions").upsert(
+      { user_id: state.user.id, endpoint: json.endpoint, subscription: json },
+      { onConflict: "endpoint" });
+    return true;
+  } catch (err) {
+    return false;
+  }
+}
+async function stopPushAlerts() {
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    const sub = reg && await reg.pushManager.getSubscription();
+    if (sub) {
+      await sb.from("push_subscriptions").delete().eq("endpoint", sub.endpoint);
+      await sub.unsubscribe();
+    }
+  } catch (err) {}
 }
 
 /* ---------- Invite friends ---------- */
@@ -2448,6 +2501,7 @@ function showOnly(viewId) {
 async function enterApp() {
   updateAlertBtn();
   startInboxAlerts();
+  if ("Notification" in window && Notification.permission === "granted") setupPushAlerts();
   showOnly("appView");
   switchTab("home");
   await refresh();
