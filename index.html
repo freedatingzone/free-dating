@@ -359,16 +359,8 @@
     <!-- REQUESTS -->
     <div id="tab-requests" class="tab-page hidden">
       <h2 class="section-title">Requests 💌</h2>
-      <p class="section-sub">People who want to connect with you.</p>
-      <h3 style="margin-top:14px">New requests for you</h3>
-      <div id="incomingList"></div>
-      <h3 style="margin-top:24px">Requests you sent</h3>
-      <div id="outgoingList"></div>
-      <h3 style="margin-top:24px">🔒 Private photo requests for you</h3>
-      <p class="section-sub">Only people you accept can see your private photos.</p>
-      <div id="ppIncomingList"></div>
-      <h3 style="margin-top:24px">🔒 Private photo requests you sent</h3>
-      <div id="ppOutgoingList"></div>
+      <div id="requestsBox"></div>
+      <div class="hidden"><div id="incomingList"></div><div id="outgoingList"></div><div id="ppIncomingList"></div><div id="ppOutgoingList"></div></div>
     </div>
 
     <!-- CHAT -->
@@ -1424,6 +1416,14 @@ function renderRequests() {
     </div>`;
   }).join("") : `<div class="empty"><span class="big">🔑</span><h3>No sent private photo requests</h3>
       <p>In Discover, tap "Request private photos" on a profile with a lock.</p></div>`;
+
+  const sections = [];
+  if (incoming.length) sections.push(`<h3 style="margin-top:14px">New requests for you</h3>` + $("incomingList").innerHTML);
+  if (outgoing.length) sections.push(`<h3 style="margin-top:24px">Requests you sent</h3>` + $("outgoingList").innerHTML);
+  if (ppIn.length) sections.push(`<h3 style="margin-top:24px">🔒 Private photo requests for you</h3>` + $("ppIncomingList").innerHTML);
+  if (ppOut.length) sections.push(`<h3 style="margin-top:24px">🔒 Private photo requests you sent</h3>` + $("ppOutgoingList").innerHTML);
+  $("requestsBox").innerHTML = sections.length ? sections.join("") :
+    `<div class="empty"><span class="big">💌</span><h3>No requests yet</h3></div>`;
 }
 
 
