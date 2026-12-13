@@ -284,9 +284,9 @@
         <input id="signupEmail" type="email" autocomplete="email" placeholder="you@example.com" required>
         <label for="signupPassword">Password (at least 8 characters)</label>
         <div class="pw-wrap"><input id="signupPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Make a strong password" required><button type="button" class="pw-eye" data-pw="signupPassword" title="Show password">👁️</button></div>
-        <label for="signupCity">📍 CITY / COUNTRY</label>
+        <label for="signupCity">🌍 CITY / COUNTRY</label>
         <input id="signupCity" type="text" maxlength="60" placeholder="Example: Dubai, UAE">
-        <label for="signupGender">⚧ GENDER</label>
+        <label for="signupGender">👥 GENDER</label>
         <select id="signupGender" required>
           <option value="">Select</option><option>Male</option><option>Female</option>
           <option>Transgender</option><option>Other</option><option>Prefer not to say</option>
@@ -319,7 +319,7 @@
       <input id="setupDob" type="date" required>
       <label for="setupCity">City</label>
       <input id="setupCity" type="text" maxlength="60" placeholder="e.g. Dubai">
-      <label for="setupBio">💬 ABOUT ME</label>
+      <label for="setupBio">📝 ABOUT ME</label>
       <textarea id="setupBio" maxlength="500" rows="3" placeholder="I like music, travel and good coffee..."></textarea>
       <button class="btn-main" id="setupSaveBtn">Save profile and start</button>
       <div class="center"><button class="link-btn" id="setupLogoutBtn">Log out</button></div>
@@ -1535,11 +1535,31 @@ async function renderMyPrivatePhotos() {
   }));
   grid.innerHTML = items.map(({ ph, url }) => `
     <div class="pp" style="position:relative">
-      <img src="${esc(url)}" alt="Private photo">
+      <img src="${esc(url)}" alt="Private photo" data-pp-view="${esc(url)}" data-pp-id="${ph.id}" data-pp-path="${esc(ph.media_path)}" style="cursor:pointer">
       <span style="position:absolute;left:6px;bottom:6px;background:rgba(0,0,0,.55);color:#fff;border-radius:8px;padding:2px 7px;font-size:13px">🔒</span>
-      <button data-action="pp-delete" data-id="${ph.id}" data-path="${esc(ph.media_path)}" title="Delete this photo" style="position:absolute;right:6px;top:6px;width:30px;height:30px;border-radius:50%;background:rgba(198,40,40,.92);color:#fff;border:2px solid #fff;font-size:15px;cursor:pointer">✕</button>
     </div>`).join("") + addBox;
   $("ppAddBox").onclick = () => $("privatePhotoInput").click();
+  grid.querySelectorAll("[data-pp-view]").forEach((img) => {
+    img.onclick = () => {
+      showModal(`
+        <div style="position:relative">
+          <img src="${esc(img.dataset.ppView)}" alt="Private photo" style="width:100%;border-radius:14px">
+          <button id="ppViewerDelete" title="Delete this photo" style="position:absolute;right:10px;top:10px;width:38px;height:38px;border-radius:50%;background:rgba(198,40,40,.95);color:#fff;border:2px solid #fff;font-size:18px;cursor:pointer">✕</button>
+        </div>
+        <p class="muted" style="text-align:center;margin:10px 0 0">🔒 Private photo — only people you accept can see it.</p>
+        <div class="actions"><button class="btn-grey" onclick="closeModal()">Close</button></div>`);
+      $("ppViewerDelete").onclick = async () => {
+        const ok = await confirmModal("Delete this private photo?",
+          "This photo will be removed from your private album.", "Yes, delete");
+        if (!ok) return;
+        await sb.storage.from("private").remove([img.dataset.ppPath]);
+        await sb.from("private_photos").delete().eq("id", img.dataset.ppId);
+        closeModal();
+        toast("Private photo deleted 🗑️");
+        await refresh();
+      };
+    };
+  });
 }
 
 $("privatePhotoInput").addEventListener("change", async () => {
