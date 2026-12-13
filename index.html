@@ -422,6 +422,7 @@
             <button data-pmenu="preview" style="display:block;width:100%;text-align:left;background:none;border:0;padding:13px 16px;font-size:15px;cursor:pointer">👀 Preview my profile</button>
             <button data-pmenu="share" style="display:block;width:100%;text-align:left;background:none;border:0;padding:13px 16px;font-size:15px;cursor:pointer">💌 Share DatingSpark</button>
             <button data-pmenu="logout" style="display:block;width:100%;text-align:left;background:none;border:0;padding:13px 16px;font-size:15px;cursor:pointer">🚪 Log out</button>
+            <button data-pmenu="delete" style="display:block;width:100%;text-align:left;background:none;border:0;padding:13px 16px;font-size:15px;cursor:pointer;color:#c62828">🗑 Delete my account</button>
           </div>
         </div>
       </div>
@@ -1536,7 +1537,7 @@ async function renderMyPrivatePhotos() {
     <div class="pp" style="position:relative">
       <img src="${esc(url)}" alt="Private photo">
       <span style="position:absolute;left:6px;bottom:6px;background:rgba(0,0,0,.55);color:#fff;border-radius:8px;padding:2px 7px;font-size:13px">🔒</span>
-      <button data-action="pp-delete" data-id="${ph.id}" data-path="${esc(ph.media_path)}" title="Delete">✕</button>
+      <button data-action="pp-delete" data-id="${ph.id}" data-path="${esc(ph.media_path)}" title="Delete this photo" style="position:absolute;right:6px;top:6px;width:30px;height:30px;border-radius:50%;background:rgba(198,40,40,.92);color:#fff;border:2px solid #fff;font-size:15px;cursor:pointer">✕</button>
     </div>`).join("") + addBox;
   $("ppAddBox").onclick = () => $("privatePhotoInput").click();
 }
@@ -3252,6 +3253,7 @@ document.querySelectorAll("[data-pmenu]").forEach((b) => {
     if (b.dataset.pmenu === "preview") openProfileView(state.user.id);
     else if (b.dataset.pmenu === "share") document.querySelector(".invite-open").click();
     else if (b.dataset.pmenu === "logout") logout();
+    else if (b.dataset.pmenu === "delete") $("deleteDataBtn").click();
   };
 });
 function markProfileDirty() {
