@@ -334,7 +334,7 @@
         <div class="file-preview hidden" id="postPreview"></div>
         <div class="post-actions">
           <button class="btn-soft" id="addPhotoBtn">📷 Photo</button>
-          <label style="display:flex;align-items:center;gap:6px;font-size:14px"><input type="checkbox" id="postPrivate" style="width:auto"> 🔒 Private</label>
+          <button class="btn-soft" id="composerDots" type="button" style="padding:10px 14px">⋮</button>
           <button class="btn-primary" id="publishBtn" style="margin-left:auto">Post</button>
         </div>
         <input type="file" id="postPhotoInput" accept="image/*" class="hidden">
@@ -1113,6 +1113,14 @@ function pickPostFile(file, type) {
   toast(type === "photo" ? "Photo ready 📷" : "Video ready 🎥");
 }
 
+$("composerDots").onclick = () => {
+  showModal(`<h3>Who can see this post?</h3><div class="actions" style="flex-direction:column">
+    <button class="btn-soft" id="cmPublic">🌍 Public — everyone can see ${state.postOnlyMe ? "" : "✓"}</button>
+    <button class="btn-soft" id="cmOnlyMe">🔒 Only me — only I can see ${state.postOnlyMe ? "✓" : ""}</button>
+    <button class="btn-soft" onclick="closeModal()">Cancel</button></div>`);
+  $("cmPublic").onclick = () => { state.postOnlyMe = false; closeModal(); toast("Public post 🌍"); };
+  $("cmOnlyMe").onclick = () => { state.postOnlyMe = true; closeModal(); toast("Only me 🔒 Only you will see this post."); };
+};
 $("publishBtn").onclick = async () => {
   const caption = $("postCaption").value.trim();
   const pending = state.pendingPostFile;
@@ -1127,7 +1135,7 @@ $("publishBtn").onclick = async () => {
     }
     const { error } = await sb.from("posts").insert({
       user_id: state.user.id, caption: caption || null,
-      media_url: mediaUrl, media_type: mediaType, is_private: $("postPrivate").checked,
+      media_url: mediaUrl, media_type: mediaType, is_private: !!state.postOnlyMe,
     });
     if (error) throw error;
     $("postCaption").value = "";
@@ -1135,7 +1143,7 @@ $("publishBtn").onclick = async () => {
     $("postPreview").classList.add("hidden");
     $("postPhotoInput").value = "";
     state.pendingPostFile = null;
-    toast("Posted! 🎉");
+    state.postOnlyMe = false; toast("Posted! 🎉");
     await refresh();
   } catch (err) {
     toast(err.message || "Could not post. Please try again.");
@@ -1192,8 +1200,7 @@ function renderFeed() {
       <div class="post-foot">
         <button class="icon-btn ${liked ? "liked" : ""}" data-action="like" data-id="${post.id}">${liked ? "❤️" : "🤍"} ${likeCount}</button>
         <button class="icon-btn" data-action="toggle-comments" data-id="${post.id}">💬 ${commentCount} comments</button>
-        ${mine ? `<button class="icon-btn" data-action="toggle-private" data-id="${post.id}" data-private="${post.is_private ? "1" : "0"}">${post.is_private ? "🌍 Make public" : "🔒 Make private"}</button>` : ""}
-        ${(mine || (state.myProfile && state.myProfile.is_admin)) ? `<button class="icon-btn" data-action="delete-post" data-id="${post.id}">${TRASH_ICON} Delete</button>` : ""}
+        ${(mine || (state.myProfile && state.myProfile.is_admin)) ? `<button class="icon-btn" data-action="post-menu" data-id="${post.id}" data-private="${post.is_private ? "1" : "0"}" data-mine="${mine ? "1" : "0"}" style="margin-left:auto;font-size:20px;padding:4px 14px">⋮</button>` : ""}
       </div>
       ${mine ? "" : `<div class="small-actions"><button data-action="view-profile" data-id="${post.user_id}">👀 View profile</button></div>`}
       <div class="comments hidden" id="comments-${post.id}"></div>
@@ -1690,6 +1697,31 @@ document.addEventListener("click", async (e) => {
       if (error) throw error;
       await refresh();
       await toggleComments(id);
+    }
+    else if (action === "post-menu") {
+      const isPriv = btn.dataset.private === "1";
+      const minePost = btn.dataset.mine === "1";
+      showModal(`<h3>Post options</h3><div class="actions" style="flex-direction:column">
+        ${minePost ? `<button class="btn-soft" id="pmOnlyMe">${isPriv ? "🌍 Public — everyone can see" : "🔒 Only me — only I can see"}</button>` : ""}
+        <button class="btn-soft" id="pmDelete" style="color:#c62828">🗑 Delete post</button>
+        <button class="btn-soft" onclick="closeModal()">Cancel</button></div>`);
+      const om = $("pmOnlyMe");
+      if (om) om.onclick = async () => {
+        closeModal();
+        const { error } = await sb.from("posts").update({ is_private: !isPriv }).eq("id", id);
+        if (error) { toast(error.message); return; }
+        toast(isPriv ? "Post is public now 🌍" : "Only you can see this post 🔒");
+        await refresh();
+      };
+      $("pmDelete").onclick = async () => {
+        closeModal();
+        const ok = await confirmModal("Delete this post?", "It will be deleted everywhere. This cannot be undone.", "Yes, delete");
+        if (!ok) return;
+        const { error } = await sb.from("posts").delete().eq("id", id);
+        if (error) { toast(error.message); return; }
+        toast("Post deleted.");
+        await refresh();
+      };
     }
     else if (action === "toggle-private") {
       const { error } = await sb.from("posts").update({ is_private: btn.dataset.private !== "1" }).eq("id", id);
