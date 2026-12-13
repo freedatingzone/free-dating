@@ -1499,6 +1499,10 @@ function renderChatList() {
 }
 
 function switchTab(tab) {
+  if (tab !== "chat" && state.activeChatId) {
+    deleteChatOnExitNow();
+    closeChat();
+  }
   document.querySelectorAll(".tab-page").forEach((el) => el.classList.add("hidden"));
   $("tab-" + tab).classList.remove("hidden");
   if (tab === "chat") closeChat(); /* list of names first, never an open chat */
@@ -1518,6 +1522,7 @@ async function openChat(otherId) {
   $("chatList").classList.add("hidden");
   $("chatPanel").classList.remove("hidden");
   document.body.classList.add("chat-open");
+  history.pushState({ dsChat: otherId }, "");
   $("chatName").textContent = (p && p.name) || "Chat";
   $("chatMeta").textContent = p && p.city ? p.city : "";
   $("chatAvatar").outerHTML = avatarHtml(p).replace('class="avatar', 'id="chatAvatar" class="avatar');
@@ -1537,9 +1542,8 @@ function closeChat() {
   $("chatList").classList.remove("hidden");
   stopChatRealtime();
 }
-$("chatBackBtn").onclick = async () => {
-  const otherId = state.activeChatId;
-  if (otherId && chatSettings().deleteOnExit) await deleteWholeChat(otherId);
+$("chatBackBtn").onclick = () => {
+  deleteChatOnExitNow();
   closeChat();
   refresh();
 };
@@ -2224,6 +2228,37 @@ async function checkScreenshotEvents(otherId) {
   }
 }
 
+
+/* ---------- Delete-on-exit: however you leave, the chat ends ----------
+   Back button, Home/other tab, or closing the website — if this
+   setting is ON, the chat is deleted at that moment. */
+function deleteChatOnExitNow() {
+  const otherId = state.activeChatId;
+  if (!otherId || !chatSettings().deleteOnExit) return;
+  state.activeChatId = null;
+  try {
+    fetch(SUPABASE_URL + "/rest/v1/rpc/delete_chat_messages", {
+      method: "POST",
+      keepalive: true,
+      headers: {
+        "apikey": SUPABASE_ANON_KEY,
+        "Authorization": "Bearer " + (state.accessToken || SUPABASE_ANON_KEY),
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ other_id: otherId }),
+    });
+  } catch (err) {}
+}
+window.addEventListener("pagehide", deleteChatOnExitNow);
+window.addEventListener("beforeunload", deleteChatOnExitNow);
+window.addEventListener("popstate", () => {
+  if (document.body.classList.contains("chat-open")) {
+    deleteChatOnExitNow();
+    closeChat();
+    refresh();
+  }
+});
+
 /* ---------- Invite friends ---------- */
 document.querySelectorAll(".invite-open").forEach((b) => { b.onclick = () => {
   const link = "https://datingspark-usman.github.io/datingspark/";
@@ -2347,8 +2382,14 @@ async function handleSession(session) {
   }
 }
 
-sb.auth.onAuthStateChange((_event, session) => { handleSession(session); });
-sb.auth.getSession().then(({ data }) => handleSession(data.session));
+sb.auth.onAuthStateChange((_event, session) => {
+  state.accessToken = session ? session.access_token : null;
+  handleSession(session);
+});
+sb.auth.getSession().then(({ data }) => {
+  state.accessToken = data.session ? data.session.access_token : null;
+  handleSession(data.session);
+});
 </script>
 </body>
 </html>
