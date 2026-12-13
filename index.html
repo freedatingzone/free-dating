@@ -1208,8 +1208,14 @@ async function toggleComments(postId) {
     .select("*, author:profiles!comments_user_id_fkey(name)")
     .eq("post_id", postId).order("created_at", { ascending: true }).limit(100);
   if (error) { box.innerHTML = `<p class="muted">Could not load comments.</p>`; return; }
-  const list = (data || []).map((c) =>
-    `<p class="comment"><b>${esc((c.author && c.author.name) || "Someone")}:</b> ${esc(c.body)}</p>`).join("");
+  const byId = {};
+  (data || []).forEach((c) => { byId[c.id] = c; });
+  const list = (data || []).map((c) => {
+    const parent = c.parent_id && byId[c.parent_id];
+    const indent = parent ? "margin-left:26px;border-left:3px solid #f5c6da;padding-left:10px;" : "";
+    return `<div class="comment" style="${indent}"><b>${esc((c.author && c.author.name) || "Someone")}:</b> ${parent ? `<span class="muted">↩ ${esc((parent.author && parent.author.name) || "")}</span> ` : ""}${esc(c.body)}
+      <button data-action="reply-comment" data-id="${postId}" data-comment="${c.id}" data-name="${esc((c.author && c.author.name) || "Someone")}" style="background:none;border:0;color:var(--pink-dark);font-size:12.5px;font-weight:700;cursor:pointer;padding:2px 6px">Reply</button></div>`;
+  }).join("");
   box.innerHTML = (list || `<p class="muted">No comments yet. Say something nice 🙂</p>`) +
     `<div class="comment-row">
        <input id="comment-input-${postId}" maxlength="500" placeholder="Write a comment...">
@@ -1665,11 +1671,20 @@ document.addEventListener("click", async (e) => {
       await refresh();
     }
     else if (action === "toggle-comments") { await toggleComments(id); }
+    else if (action === "reply-comment") {
+      state.replyTo = state.replyTo || {};
+      state.replyTo[id] = btn.dataset.comment;
+      const input = $("comment-input-" + id);
+      if (input) { input.placeholder = "Reply to " + btn.dataset.name + "..."; input.focus(); }
+    }
     else if (action === "add-comment") {
       const input = $("comment-input-" + id);
       const body = input.value.trim();
       if (!body) return;
-      const { error } = await sb.from("comments").insert({ post_id: id, user_id: state.user.id, body });
+      const row = { post_id: id, user_id: state.user.id, body };
+      if (state.replyTo && state.replyTo[id]) row.parent_id = state.replyTo[id];
+      const { error } = await sb.from("comments").insert(row);
+      if (state.replyTo) delete state.replyTo[id];
       if (error) throw error;
       await refresh();
       await toggleComments(id);
