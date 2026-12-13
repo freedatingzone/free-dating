@@ -1445,6 +1445,7 @@ function renderChatList() {
 function switchTab(tab) {
   document.querySelectorAll(".tab-page").forEach((el) => el.classList.add("hidden"));
   $("tab-" + tab).classList.remove("hidden");
+  if (tab === "chat") closeChat(); /* list of names first, never an open chat */
   document.querySelectorAll("nav.bottom button").forEach((b) =>
     b.classList.toggle("active", b.dataset.tab === tab));
   window.scrollTo({ top: 0 });
@@ -1456,8 +1457,9 @@ document.querySelectorAll("nav.bottom button").forEach((b) => {
 async function openChat(otherId) {
   /* Direct messages are open: 4 messages before following each other. */
   const p = profileById(otherId);
-  state.activeChatId = otherId;
   switchTab("chat");
+  state.activeChatId = otherId;
+  $("chatList").classList.add("hidden");
   $("chatPanel").classList.remove("hidden");
   $("chatName").textContent = (p && p.name) || "Chat";
   $("chatMeta").textContent = p && p.city ? p.city : "";
@@ -1470,6 +1472,7 @@ async function openChat(otherId) {
 function closeChat() {
   state.activeChatId = null;
   $("chatPanel").classList.add("hidden");
+  $("chatList").classList.remove("hidden");
   stopChatRealtime();
 }
 $("chatBackBtn").onclick = closeChat;
