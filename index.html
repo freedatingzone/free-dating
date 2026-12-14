@@ -257,7 +257,8 @@
 
 <main>
   <!-- ============ LANDING / LOGIN / SIGNUP ============ -->
-  <section id="authView">
+  <section id="splashView"><div style="text-align:center;padding:90px 20px"><div style="font-size:64px">💖</div><h2 style="color:#d81b60">DatingSpark</h2><p style="color:#777">Loading…</p></div></section>
+  <section id="authView" class="hidden">
     <div class="hero">
       <h1>Free Dating.<br>Real People. Real Chat. 💬</h1>
       <p>A free and friendly place for adults to make friends and find a spark.</p>
@@ -3410,7 +3411,7 @@ $("rulesBtn").onclick = () => {
    APP ENTRY / AUTH STATE
    ============================================================ */
 function showOnly(viewId) {
-  ["authView", "setupView", "appView"].forEach((id) =>
+  ["splashView", "authView", "setupView", "appView"].forEach((id) =>
     $(id).classList.toggle("hidden", id !== viewId));
   const inApp = viewId === "appView";
   $("bottomNav").classList.toggle("hidden", !inApp);
