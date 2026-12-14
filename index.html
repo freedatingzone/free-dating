@@ -1428,7 +1428,7 @@ function renderRequests() {
     return `<div class="row-card">
       ${avatarHtml(p)}
       <div class="grow">
-        <div class="person-name">${esc(p.name)}${p.age ? ", " + p.age : ""}</div>
+        <div class="person-name">${esc(p.name)}</div>
         <div class="person-meta">${esc(p.city || "")} • ${timeAgo(r.created_at)}</div>
       </div>
       <div class="row-actions">
@@ -1444,7 +1444,7 @@ function renderRequests() {
     return `<div class="row-card">
       ${avatarHtml(p)}
       <div class="grow">
-        <div class="person-name">${esc(p.name)}${p.age ? ", " + p.age : ""}</div>
+        <div class="person-name">${esc(p.name)}</div>
         <div class="person-meta">Waiting for answer • ${timeAgo(r.created_at)}</div>
       </div>
       <div class="row-actions">
@@ -1461,7 +1461,7 @@ function renderRequests() {
     return `<div class="row-card">
       ${avatarHtml(p)}
       <div class="grow">
-        <div class="person-name">${esc(p.name)}${p.age ? ", " + p.age : ""}</div>
+        <div class="person-name">${esc(p.name)}</div>
         <div class="person-meta">Wants to see your private photos • ${timeAgo(r.created_at)}</div>
       </div>
       <div class="row-actions">
@@ -1477,7 +1477,7 @@ function renderRequests() {
     return `<div class="row-card">
       ${avatarHtml(p)}
       <div class="grow">
-        <div class="person-name">${esc(p.name)}${p.age ? ", " + p.age : ""}</div>
+        <div class="person-name">${esc(p.name)}</div>
         <div class="person-meta">Waiting for answer • ${timeAgo(r.created_at)}</div>
       </div>
       <div class="row-actions">
@@ -1874,8 +1874,8 @@ function renderChatList() {
     <div class="chat-row ${unread ? "has-unread" : ""}" data-action="open-chat" data-id="${p.id}">
       ${avatarHtml(p)}
       <div class="grow">
-        <div class="person-name">${esc(p.name)}${p.age ? ", " + p.age : ""}${favs.includes(p.id) ? " ⭐" : ""}${(set.mutedChats || []).includes(p.id) ? " 🔕" : ""}${state.blockedIds && state.blockedIds.has(p.id) ? ' <span style="color:#c62828;font-size:13px">🚫 Blocked</span>' : ""}</div>
-        <div class="person-meta last-msg">${last ? esc(last.body || "") : esc(p.city || "Tap to chat")}</div>
+        <div class="person-name">${esc(p.name)}${favs.includes(p.id) ? " ⭐" : ""}${(set.mutedChats || []).includes(p.id) ? " 🔕" : ""}${state.blockedIds && state.blockedIds.has(p.id) ? ' <span style="color:#c62828;font-size:13px">🚫 Blocked</span>' : ""}</div>
+        <div class="person-meta last-msg">${p.last_seen_at && isOnline(p.last_seen_at) ? '<span style="color:#2e7d32;font-weight:700">🟢 Online</span>' : last ? esc(last.body || "") : esc(p.city || "Tap to chat")}</div>
       </div>
       <div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px">
         ${timeText ? `<span class="chat-time ${unread ? "unread" : ""}">${timeText}</span>` : ""}
