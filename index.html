@@ -2964,6 +2964,7 @@ function deleteChatOnExitNow() {
 }
 window.addEventListener("pagehide", deleteChatOnExitNow);
 window.addEventListener("beforeunload", deleteChatOnExitNow);
+let lastBackPress = 0;
 window.addEventListener("popstate", () => {
   if (state.pickingFile) return;
   const ep = $("emojiPanel");
@@ -2976,8 +2977,18 @@ window.addEventListener("popstate", () => {
     deleteChatOnExitNow();
     closeChat();
     refresh();
+    return;
+  }
+  const now = Date.now();
+  if (now - lastBackPress < 2500) {
+    history.back();
+  } else {
+    lastBackPress = now;
+    history.pushState({ dsGuard: true }, "");
+    toast("Press back again to exit 👋");
   }
 });
+history.pushState({ dsGuard: true }, "");
 
 /* Show / hide password eye */
 document.querySelectorAll(".pw-eye").forEach((btn) => {
