@@ -1410,7 +1410,6 @@ function renderDiscover() {
         ${p.has_private_photos ? `<div class="big-actions">${privatePhotoButtonHtml(p.id)}</div>` : ""}
         <div class="small-actions">
           <button data-action="report" data-id="${p.id}">🚩 Report</button>
-          <button data-action="block" data-id="${p.id}">🚫 Block</button>
         </div>
       </div>
     </div>`).join("");
