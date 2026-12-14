@@ -1405,9 +1405,7 @@ function renderDiscover() {
         </div>
       </div>
       <div style="padding:10px 10px 12px">
-        ${p.bio ? `<p class="bio" style="margin:0 0 6px">${esc(p.bio)}</p>` : ""}
         <div class="discover-actions">${actionButtonsHtml(p.id)}</div>
-        ${p.has_private_photos ? `<div class="big-actions">${privatePhotoButtonHtml(p.id)}</div>` : ""}
         <div class="small-actions">
           <button data-action="report" data-id="${p.id}">🚩 Report</button>
         </div>
