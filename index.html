@@ -2967,6 +2967,12 @@ window.addEventListener("beforeunload", deleteChatOnExitNow);
 let lastBackPress = 0;
 window.addEventListener("popstate", () => {
   if (state.pickingFile) return;
+  if ($("modalRoot").innerHTML) {
+    closeModal();
+    history.pushState({ dsGuard: true }, "");
+    lastBackPress = 0;
+    return;
+  }
   const ep = $("emojiPanel");
   if (ep && !ep.classList.contains("hidden")) {
     ep.classList.add("hidden");
@@ -2977,6 +2983,8 @@ window.addEventListener("popstate", () => {
     deleteChatOnExitNow();
     closeChat();
     refresh();
+    history.pushState({ dsGuard: true }, "");
+    lastBackPress = 0;
     return;
   }
   const now = Date.now();
