@@ -238,6 +238,9 @@
   #privacyShield{position:fixed;inset:0;z-index:999;background:linear-gradient(135deg,#e0245e,#f97316);display:none;align-items:center;justify-content:center;flex-direction:column;color:#fff;font-size:34px;font-weight:800}
   footer{max-width:640px;margin:0 auto;padding:0 18px 30px;text-align:center;color:var(--muted);font-size:12.5px}
   select{appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='%23222' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9l7 7 7-7'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 16px center;padding-right:48px}
+  .discover-actions .big-actions{flex-direction:column}
+  .discover-actions .big-actions>*{width:100%;border-radius:999px;padding:11px 8px;font-size:15px}
+  .person-card .small-actions{justify-content:center;gap:18px}
 </style>
 </head>
 <body>
@@ -1398,15 +1401,14 @@ function renderDiscover() {
           : `<div style="height:230px;background:linear-gradient(135deg,#e0245e,#f97316);display:flex;align-items:center;justify-content:center;color:#fff;font-size:72px;font-weight:800">${esc((p.name || "?").charAt(0).toUpperCase())}</div>`}
         <div style="position:absolute;left:0;right:0;bottom:0;padding:44px 16px 14px;background:linear-gradient(transparent,rgba(0,0,0,.72));color:#fff">
           <div style="font-size:20px;font-weight:800">${esc(p.name)}${p.last_seen_at && isOnline(p.last_seen_at) ? ' <span style="font-size:14px">🟢 Online</span>' : ""}</div>
-          ${p.city || distanceText(p) ? `<div style="font-size:13px;opacity:.95">📍 ${esc(p.city || "")}${p.city && distanceText(p) ? " · " : ""}${distanceText(p)}</div>` : ""}
+          ${state.discoverFilter === "nearby" && distanceText(p) ? `<div style="font-size:13px;opacity:.95">${distanceText(p)}</div>` : ""}
         </div>
       </div>
       <div style="padding:10px 10px 12px">
         ${p.bio ? `<p class="bio" style="margin:0 0 6px">${esc(p.bio)}</p>` : ""}
-        ${actionButtonsHtml(p.id)}
+        <div class="discover-actions">${actionButtonsHtml(p.id)}</div>
         ${p.has_private_photos ? `<div class="big-actions">${privatePhotoButtonHtml(p.id)}</div>` : ""}
         <div class="small-actions">
-          <button data-action="view-profile" data-id="${p.id}">👀 View profile</button>
           <button data-action="report" data-id="${p.id}">🚩 Report</button>
           <button data-action="block" data-id="${p.id}">🚫 Block</button>
         </div>
