@@ -1234,10 +1234,10 @@ function renderFeed() {
       ? `<video class="post-media" src="${esc(post.media_url)}" controls playsinline preload="metadata"></video>`
       : `<img class="post-media" src="${esc(post.media_url)}" alt="Post photo" loading="lazy">`;
     return `<article class="post">
-      <div class="person-head">
+      <div class="person-head" data-action="view-profile" data-id="${post.user_id}" style="cursor:pointer">
         ${avatarHtml(author)}
         <div>
-          <div class="person-name">${esc(author.name)}${author.age ? ", " + author.age : ""}</div>
+          <div class="person-name">${esc(author.name)}</div>
           <div class="person-meta">${esc(author.city || "")}${author.city ? " • " : ""}${timeAgo(post.created_at)}</div>
         </div>
       </div>
@@ -1334,7 +1334,7 @@ document.querySelectorAll("[data-filter]").forEach((chip) => {
 });
 
 async function openProfileView(id) {
-  const p = profileById(id);
+  const p = profileById(id) || (state.myProfile && state.myProfile.id === id ? state.myProfile : null);
   if (!p) return;
   const posts = state.posts.filter((post) => post.user_id === id);
   const photos = posts.filter((post) => post.media_url && post.media_type === "image");
