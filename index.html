@@ -1181,12 +1181,7 @@ function renderAll() {
   badge.textContent = incoming;
   badge.classList.toggle("hidden", incoming === 0);
   const unreadTotal = Object.values(state.unreadCounts || {}).reduce((a, b) => a + b, 0);
-  const bellBadge = $("bellBadge");
-  if (bellBadge) {
-    const total = incoming + Object.values(state.unreadCounts || {}).reduce((a,b)=>a+b,0);
-    bellBadge.textContent = total > 99 ? "99+" : total;
-    bellBadge.classList.toggle("hidden", total === 0);
-  }
+  updateBell();
   const chatBadge = $("chatBadge");
   if (chatBadge) {
     chatBadge.textContent = unreadTotal > 99 ? "99+" : unreadTotal;
@@ -3622,6 +3617,71 @@ sb.auth.getSession().then(({ data }) => {
 })();
 
 
+
+/* Notifications panel */
+function notifPrefs(){ try{return JSON.parse(localStorage.getItem("ds_notif_prefs")||"{}");}catch(e){return{};} }
+function buildNotifications(){
+  const me=state.user.id, prefs=notifPrefs(), list=[];
+  (state.requests||[]).forEach(r=>{
+    const otherId=r.from_user===me?r.to_user:r.from_user;
+    const other=profileById(otherId); if(!other) return;
+    if(r.to_user===me && r.status==="pending" && prefs.likes!==false)
+      list.push({id:"like-"+r.id,icon:"❤️",text:other.name+" liked you",time:r.created_at,otherId,kind:"profile"});
+    if(r.status==="accepted" && prefs.matches!==false)
+      list.push({id:"match-"+r.id,icon:"💘",text:"It's a Match with "+other.name,time:r.created_at,otherId,kind:"chat"});
+  });
+  Object.entries(state.unreadCounts||{}).forEach(([sender,count])=>{
+    if(prefs.messages===false) return;
+    const other=profileById(sender); if(!other) return;
+    const last=state.lastMsg && state.lastMsg[sender];
+    list.push({id:"msg-"+sender+"-"+count,icon:"💬",text:count+" new message"+(count>1?"s":"")+" from "+other.name,time:last?last.created_at:new Date().toISOString(),otherId:sender,kind:"chat"});
+  });
+  (state.privateRequests||[]).forEach(r=>{
+    if(r.to_user!==me || r.status!=="pending" || prefs.requests===false) return;
+    const other=profileById(r.from_user); if(!other) return;
+    list.push({id:"pp-"+r.id,icon:"🔒",text:other.name+" requested your private photos",time:r.created_at,otherId:r.from_user,kind:"requests"});
+  });
+  const seen=new Set();
+  return list.filter(n=>!seen.has(n.id)&&seen.add(n.id)).sort((a,b)=>new Date(b.time)-new Date(a.time));
+}
+function readNotifIds(){ try{return new Set(JSON.parse(localStorage.getItem("ds_notif_read")||"[]"));}catch(e){return new Set();} }
+function updateBell(){
+  const badge=$("bellBadge"); if(!badge||!state.user) return;
+  const read=readNotifIds();
+  const unread=buildNotifications().filter(n=>!read.has(n.id)).length;
+  badge.textContent=unread>99?"99+":unread;
+  badge.classList.toggle("hidden",unread===0);
+}
+function openNotifications(){
+  const read=readNotifIds(), list=buildNotifications(), prefs=notifPrefs();
+  const rows=list.length?list.map(n=>`
+    <div data-notif="${n.id}" data-kind="${n.kind}" data-other="${n.otherId}" style="display:flex;gap:10px;padding:12px;border-bottom:1px solid #f3d7e0;cursor:pointer;${read.has(n.id)?"opacity:.55":"background:#fff5f8"}">
+      <div style="font-size:22px">${n.icon}</div>
+      <div style="flex:1"><div style="font-weight:${read.has(n.id)?"400":"700"}">${esc(n.text)}</div>
+      <div style="font-size:12px;color:#888">${timeAgo(n.time)}</div></div>
+      ${read.has(n.id)?"":'<span style="color:#d81b60">●</span>'}
+    </div>`).join(""):'<p style="text-align:center;color:#777;padding:20px">No notifications yet 🔔</p>';
+  showModal(`<h3>🔔 Notifications</h3>
+    <button class="btn-grey" id="markAllRead" style="width:100%">✓ Mark all as read</button>
+    <div style="max-height:50vh;overflow-y:auto;margin-top:8px">${rows}</div>
+    <h4 style="margin:16px 0 6px">Notification preferences</h4>
+    ${[["likes","❤️ New likes"],["matches","💘 New matches"],["messages","💬 New messages"],["requests","🔒 Private photo requests"]].map(([k,label])=>`
+      <label style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #eee">${label}
+      <input type="checkbox" data-pref="${k}" ${prefs[k]!==false?"checked":""} style="width:20px;height:20px"></label>`).join("")}
+    <button class="btn-grey" style="width:100%;margin-top:12px" onclick="closeModal()">Close</button>`);
+  $("markAllRead").onclick=()=>{ localStorage.setItem("ds_notif_read",JSON.stringify(list.map(n=>n.id))); updateBell(); openNotifications(); };
+  document.querySelectorAll("[data-notif]").forEach(el=>el.onclick=()=>{
+    const set=readNotifIds(); set.add(el.dataset.notif);
+    localStorage.setItem("ds_notif_read",JSON.stringify([...set])); updateBell(); closeModal();
+    if(el.dataset.kind==="chat"){ switchTab("chat"); openChat(el.dataset.other); }
+    else if(el.dataset.kind==="requests"){ switchTab("requests"); }
+    else openProfileView(el.dataset.other);
+  });
+  document.querySelectorAll("[data-pref]").forEach(el=>el.onchange=()=>{
+    const pr=notifPrefs(); pr[el.dataset.pref]=el.checked;
+    localStorage.setItem("ds_notif_prefs",JSON.stringify(pr)); updateBell();
+  });
+}
 /* Rename app on this phone only */
 (function(){
   const applyName = () => {
@@ -3629,7 +3689,7 @@ sb.auth.getSession().then(({ data }) => {
     if (name) { document.title = name; const l=$("appLogo"); if(l) l.textContent = name + " 💖"; }
   };
   applyName();
-  const bell=$("bellBtn"); if(bell) bell.onclick=()=>switchTab("requests");
+  const bell=$("bellBtn"); if(bell) bell.onclick=()=>openNotifications();
   const btn=$("homeMenuBtn");
   if(btn) btn.onclick=()=>{
     showModal(`<h3>Menu</h3><div class="menu-list">
