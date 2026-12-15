@@ -254,6 +254,7 @@
   <div class="logo" id="appLogo">Dating<span>Spark</span> 💖</div>
   <div style="display:flex;gap:8px;align-items:center">
     <button class="header-btn hidden" id="logoutBtnTop">Log out</button>
+    <button class="header-btn" id="bellBtn" title="Notifications" style="position:relative;padding:6px 10px">🔔<span id="bellBadge" class="hidden" style="position:absolute;top:-4px;right:-4px;background:#fff;color:#d81b60;border-radius:999px;font-size:11px;font-weight:800;padding:1px 6px">0</span></button>
     <button class="header-btn" id="homeMenuBtn" title="Menu" style="font-size:20px;padding:6px 12px">⋮</button>
   </div>
 </header>
@@ -349,6 +350,8 @@
       <button class="btn-main" id="installBtn" style="margin:0 0 10px;background:#111">📱 Install DatingSpark app</button>
       <button class="btn-main invite-open" style="margin:0 0 10px">💌 Invite friends to DatingSpark</button>
       <button class="btn-soft" id="alertBtn" style="width:100%;margin:0 0 14px;padding:13px">🔔 Turn on message alerts (ring sound)</button>
+      <div id="homeSections"></div>
+      <h3 style="margin:20px 0 4px">📝 Posts</h3>
       <div class="card post-box" style="margin-top:0">
         <textarea id="postCaption" maxlength="1000" placeholder="Write something nice..."></textarea>
         <div class="file-preview hidden" id="postPreview"></div>
@@ -1115,7 +1118,48 @@ async function refresh() {
   catch (err) { toast(err.message || "Could not load. Check your internet."); }
 }
 
+function homeCard(p) {
+  const online = p.last_seen_at && isOnline(p.last_seen_at);
+  return `<div style="flex:0 0 150px;background:#fff;border:1px solid #f3d7e0;border-radius:16px;overflow:hidden;box-shadow:0 2px 8px rgba(216,27,96,.08)">
+    <div data-action="view-profile" data-id="${p.id}" style="cursor:pointer">
+      ${p.photo_url ? `<img src="${esc(p.photo_url)}" style="width:100%;height:150px;object-fit:cover;display:block">` : `<div style="height:150px;background:linear-gradient(135deg,#ec407a,#ff7043);color:#fff;display:flex;align-items:center;justify-content:center;font-size:56px;font-weight:800">${esc((p.name||"?").charAt(0).toUpperCase())}</div>`}
+      <div style="padding:10px">
+        <div style="font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(p.name)}${p.age ? ", " + p.age : ""}</div>
+        <div style="font-size:13px;color:#777;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p.city ? "📍 " + esc(p.city) : ""}</div>
+        <div style="font-size:13px;font-weight:700;color:${online ? "#2e7d32" : "#999"}">${online ? "🟢 Online now" : "⚪ Offline"}</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:6px;padding:0 10px 10px">
+      <button class="btn-primary" style="flex:1;padding:8px 4px;font-size:13px" data-action="send-request" data-id="${p.id}">❤️ Like</button>
+      <button class="btn-grey" style="flex:1;padding:8px 4px;font-size:13px" data-action="view-profile" data-id="${p.id}">👀 View</button>
+    </div>
+  </div>`;
+}
+function homeSection(title, list) {
+  if (!list.length) return "";
+  return `<h3 style="margin:20px 0 10px">${title}</h3>
+    <div style="display:flex;gap:12px;overflow-x:auto;padding-bottom:8px">${list.slice(0,10).map(homeCard).join("")}</div>`;
+}
+function renderHomeSections() {
+  const box = $("homeSections"); if (!box || !state.myProfile) return;
+  const people = (state.profiles || []).filter((x) => !state.blockedIds.has(x.id) && !x.is_banned);
+  const online = people.filter((x) => x.last_seen_at && isOnline(x.last_seen_at));
+  const suggested = [...people].sort((a,b) => (b.photo_url?1:0)-(a.photo_url?1:0));
+  const newest = [...people].sort((a,b) => new Date(b.created_at||0)-new Date(a.created_at||0));
+  const recent = [...people].filter((x)=>x.last_seen_at).sort((a,b)=>new Date(b.last_seen_at)-new Date(a.last_seen_at));
+  box.innerHTML = `
+    <div style="background:linear-gradient(135deg,#ec407a,#ff7043);color:#fff;border-radius:18px;padding:18px;margin-top:4px">
+      <div style="font-size:22px;font-weight:800">Welcome, ${esc(state.myProfile.name)} 💖</div>
+      <div style="opacity:.95;margin-top:4px">Meet real people, chat free, and find your spark.</div>
+      <div style="margin-top:10px;font-weight:700">🟢 ${online.length} people online now</div>
+    </div>
+    ${homeSection("🟢 People Online Now", online)}
+    ${homeSection("💘 Suggested Matches", suggested)}
+    ${homeSection("🌟 New Members", newest)}
+    ${homeSection("🕒 Recently Active Members", recent)}`;
+}
 function renderAll() {
+  renderHomeSections();
   renderFeed();
   renderDiscover();
   renderRequests();
@@ -1130,6 +1174,12 @@ function renderAll() {
   badge.textContent = incoming;
   badge.classList.toggle("hidden", incoming === 0);
   const unreadTotal = Object.values(state.unreadCounts || {}).reduce((a, b) => a + b, 0);
+  const bellBadge = $("bellBadge");
+  if (bellBadge) {
+    const total = incoming + Object.values(state.unreadCounts || {}).reduce((a,b)=>a+b,0);
+    bellBadge.textContent = total > 99 ? "99+" : total;
+    bellBadge.classList.toggle("hidden", total === 0);
+  }
   const chatBadge = $("chatBadge");
   if (chatBadge) {
     chatBadge.textContent = unreadTotal > 99 ? "99+" : unreadTotal;
@@ -3542,6 +3592,7 @@ sb.auth.getSession().then(({ data }) => {
     if (name) { document.title = name; const l=$("appLogo"); if(l) l.textContent = name + " 💖"; }
   };
   applyName();
+  const bell=$("bellBtn"); if(bell) bell.onclick=()=>switchTab("requests");
   const btn=$("homeMenuBtn");
   if(btn) btn.onclick=()=>{
     showModal(`<h3>Menu</h3><div class="menu-list">
