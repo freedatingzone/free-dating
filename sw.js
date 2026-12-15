@@ -26,6 +26,15 @@ self.addEventListener("notificationclick", (event) => {
 });
 
 self.addEventListener("fetch", (event) => {
-  // Network first so users always get the latest version.
-  event.respondWith(fetch(event.request).catch(() => caches.match(event.request)));
+  if (event.request.method !== "GET") return;
+  event.respondWith(
+    caches.open("datingspark-v2").then(async (cache) => {
+      const cached = await cache.match(event.request);
+      const network = fetch(event.request).then((res) => {
+        if (res && res.ok && new URL(event.request.url).origin === location.origin) cache.put(event.request, res.clone());
+        return res;
+      }).catch(() => cached);
+      return cached || network;
+    })
+  );
 });

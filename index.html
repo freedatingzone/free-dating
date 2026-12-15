@@ -251,13 +251,16 @@
 <body>
 
 <header>
-  <div class="logo">Dating<span>Spark</span> 💖</div>
-  <button class="header-btn hidden" id="logoutBtnTop">Log out</button>
+  <div class="logo" id="appLogo">Dating<span>Spark</span> 💖</div>
+  <div style="display:flex;gap:8px;align-items:center">
+    <button class="header-btn hidden" id="logoutBtnTop">Log out</button>
+    <button class="header-btn" id="homeMenuBtn" title="Menu" style="font-size:20px;padding:6px 12px">⋮</button>
+  </div>
 </header>
 
 <main>
   <!-- ============ LANDING / LOGIN / SIGNUP ============ -->
-  <section id="splashView"><div style="text-align:center;padding:90px 20px"><div style="font-size:64px">💖</div><h2 style="color:#d81b60">DatingSpark</h2><p style="color:#777">Loading…</p></div></section>
+  <section id="splashView"><div style="text-align:center;padding:40px 20px"><div style="font-size:64px">💖</div><h2 style="color:#d81b60">DatingSpark</h2><p style="color:#777">Loading…</p></div></section>
   <section id="authView" class="hidden">
     <div class="hero">
       <h1>Free Dating.<br>Real People. Real Chat. 💬</h1>
@@ -3531,6 +3534,35 @@ sb.auth.getSession().then(({ data }) => {
   });
 })();
 
+
+/* Rename app on this phone only */
+(function(){
+  const applyName = () => {
+    const name = localStorage.getItem("ds_app_name");
+    if (name) { document.title = name; const l=$("appLogo"); if(l) l.textContent = name + " 💖"; }
+  };
+  applyName();
+  const btn=$("homeMenuBtn");
+  if(btn) btn.onclick=()=>{
+    showModal(`<h3>Menu</h3><div class="menu-list">
+      <button class="btn-grey" style="width:100%;margin-top:8px" id="renameAppBtn">✏️ Rename app on my phone</button>
+      <button class="btn-grey" style="width:100%;margin-top:8px" id="resetAppNameBtn">↩️ Original name (DatingSpark)</button>
+    </div><button class="btn-grey" style="width:100%;margin-top:10px" onclick="closeModal()">Close</button>`);
+    $("renameAppBtn").onclick=()=>{
+      const current=localStorage.getItem("ds_app_name")||"DatingSpark";
+      showModal(`<h3>Rename app</h3><p class="hint">Only on your phone. Nobody else will see this name.</p>
+        <input id="newAppName" maxlength="24" value="${esc(current)}" placeholder="New name">
+        <button class="btn-primary" id="saveAppNameBtn" style="width:100%;margin-top:10px">Save name</button>
+        <button class="btn-grey" style="width:100%;margin-top:8px" onclick="closeModal()">Cancel</button>`);
+      $("saveAppNameBtn").onclick=()=>{
+        const v=$("newAppName").value.trim(); if(!v) return toast("Write a name first.");
+        localStorage.setItem("ds_app_name",v); applyName(); closeModal();
+        toast("App name changed on your phone ✅");
+      };
+    };
+    $("resetAppNameBtn").onclick=()=>{ localStorage.removeItem("ds_app_name"); document.title="Free Dating — DatingSpark | Meet, Chat & Connect Free"; const l=$("appLogo"); if(l) l.innerHTML="Dating<span>Spark</span> 💖"; closeModal(); toast("Original name back ✅"); };
+  };
+})();
 </script>
 </body>
 </html>
