@@ -376,6 +376,13 @@
         <button class="chip" data-filter="nearby">📍 Nearby</button>
         <button class="chip" data-filter="online">🟢 Online now</button>
       </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0">
+        <input id="filterCountry" type="text" placeholder="🌍 Country / City">
+        <select id="filterGender"><option value="">Gender: All</option><option>Male</option><option>Female</option><option>Transgender</option><option>Other</option></select>
+        <select id="filterAge"><option value="">Age: All</option><option value="18-25">18–25</option><option value="26-35">26–35</option><option value="36-45">36–45</option><option value="46-110">46+</option></select>
+        <select id="filterOnline"><option value="">Online: All</option><option value="online">🟢 Online only</option></select>
+      </div>
+      <div id="matchesBox"></div>
       <div id="discoverList" style="display:grid;grid-template-columns:1fr 1fr;gap:12px"></div>
     </div>
 
@@ -1436,10 +1443,23 @@ async function openProfileView(id) {
     <div class="actions"><button class="btn-grey" onclick="closeModal()">Close</button></div>`);
 }
 
+function passedIds() { try { return new Set(JSON.parse(localStorage.getItem("ds_passed") || "[]")); } catch(e){ return new Set(); } }
 function renderDiscover() {
   const q = ($("discoverSearch").value || "").trim().toLowerCase();
-  let people = state.profiles.filter((p) => !state.blockedIds.has(p.id) &&
-    (!q || (p.name || "").toLowerCase().includes(q) || (p.city || "").toLowerCase().includes(q)));
+  const passed = passedIds();
+  const fc = (($("filterCountry")||{}).value || "").trim().toLowerCase();
+  const fg = (($("filterGender")||{}).value || "");
+  const fa = (($("filterAge")||{}).value || "");
+  const fo = (($("filterOnline")||{}).value || "");
+  const matches = (state.requests||[]).filter(r=>r.status==="accepted").map(r=>profileById(r.from_user===state.user.id?r.to_user:r.from_user)).filter(Boolean);
+  const mb=$("matchesBox");
+  if(mb) mb.innerHTML = matches.length ? `<h3 style="margin:14px 0 8px">💘 Your Matches (${matches.length})</h3><div style="display:flex;gap:10px;overflow-x:auto;padding-bottom:8px">${matches.map(m=>`<div data-action="open-chat" data-id="${m.id}" style="flex:0 0 auto;text-align:center;cursor:pointer">${avatarHtml(m)}<div style="font-size:13px;font-weight:700;max-width:70px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(m.name)}</div></div>`).join("")}</div>` : "";
+  let people = state.profiles.filter((p) => !state.blockedIds.has(p.id) && !passed.has(p.id) &&
+    (!q || (p.name || "").toLowerCase().includes(q) || (p.city || "").toLowerCase().includes(q)) &&
+    (!fc || (p.city || "").toLowerCase().includes(fc)) &&
+    (!fg || p.gender === fg) &&
+    (!fo || (p.last_seen_at && isOnline(p.last_seen_at))) &&
+    (!fa || (p.age && p.age >= +fa.split("-")[0] && p.age <= +fa.split("-")[1])));
   if (state.discoverFilter === "online") {
     people = people.filter((p) => p.last_seen_at && isOnline(p.last_seen_at));
   } else if (state.discoverFilter === "nearby") {
@@ -1459,12 +1479,20 @@ function renderDiscover() {
         ${p.photo_url ? `<img src="${esc(p.photo_url)}" alt="" style="width:100%;height:230px;object-fit:cover;display:block">`
           : `<div style="height:230px;background:linear-gradient(135deg,#e0245e,#f97316);display:flex;align-items:center;justify-content:center;color:#fff;font-size:72px;font-weight:800">${esc((p.name || "?").charAt(0).toUpperCase())}</div>`}
         <div style="position:absolute;left:0;right:0;bottom:0;padding:44px 16px 14px;background:linear-gradient(transparent,rgba(0,0,0,.72));color:#fff">
-          <div style="font-size:20px;font-weight:800">${esc(p.name)}${p.last_seen_at && isOnline(p.last_seen_at) ? ' <span style="font-size:14px">🟢 Online</span>' : ""}</div>
+          <div style="font-size:20px;font-weight:800">${esc(p.name)}${p.age ? ", " + p.age : ""}${p.last_seen_at && isOnline(p.last_seen_at) ? ' <span style="font-size:14px">🟢 Online</span>' : ""}</div>
+          ${p.city ? `<div style="font-size:13px;opacity:.95">📍 ${esc(p.city)}</div>` : ""}
           ${state.discoverFilter === "nearby" && distanceText(p) ? `<div style="font-size:13px;opacity:.95">${distanceText(p)}</div>` : ""}
         </div>
       </div>
       <div style="padding:10px 10px 12px">
-        <div class="discover-actions">${actionButtonsHtml(p.id)}</div>
+        <div style="display:flex;gap:6px">
+          <button class="btn-grey" style="flex:1;padding:10px 4px" data-action="pass-profile" data-id="${p.id}">✖ Pass</button>
+          <button class="btn-primary" style="flex:1;padding:10px 4px" data-action="send-request" data-id="${p.id}">❤️ Like</button>
+        </div>
+        <div style="display:flex;gap:6px;margin-top:6px">
+          <button class="btn-grey" style="flex:1;padding:9px 4px" data-action="view-profile" data-id="${p.id}">👀 View Profile</button>
+          <button class="btn-grey" style="flex:1;padding:9px 4px" data-action="open-chat" data-id="${p.id}">💬 Chat</button>
+        </div>
         <div class="small-actions">
           <button data-action="report" data-id="${p.id}">🚩 Report</button>
         </div>
@@ -1673,6 +1701,14 @@ async function viewPrivatePhotos(otherId) {
    ============================================================ */
 async function sendRequest(otherId) {
   const rel = relationshipWith(otherId);
+  if (rel.kind === "incoming" && rel.request) {
+    await sb.from("requests").update({ status: "accepted" }).eq("id", rel.request.id);
+    const other = profileById(otherId);
+    showModal(`<div style="text-align:center;padding:10px"><div style="font-size:56px">💘</div><h3>It's a Match!</h3><p>You and ${esc(other ? other.name : "this person")} liked each other.</p><button class="btn-primary" style="width:100%" onclick="closeModal()">Start chatting 💬</button></div>`);
+    return;
+  }
+  if (rel.kind === "matched") { toast("You already matched 💘"); return; }
+  if (rel.kind === "sent") { toast("Like already sent ❤️"); return; }
   if (rel.kind === "declined" && rel.request) {
     /* Clear the old declined request so a fresh one can be sent */
     await sb.from("requests").delete().eq("id", rel.request.id);
@@ -1752,6 +1788,7 @@ document.addEventListener("click", async (e) => {
   const id = btn.dataset.id;
   btn.disabled = true;
   try {
+    if (action === "pass-profile") { const set=passedIds(); set.add(id); localStorage.setItem("ds_passed", JSON.stringify([...set])); renderDiscover(); toast("Passed. You will not see them again here."); }
     if (action === "send-request") { await sendRequest(id); await refresh(); }
     else if (action === "accept-request") { await updateRequest(id, "accepted"); await refresh(); }
     else if (action === "decline-request") { await updateRequest(id, "declined"); await refresh(); }
