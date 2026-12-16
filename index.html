@@ -1156,7 +1156,7 @@ function renderHomeSections() {
   const recent = [...people].filter((x)=>x.last_seen_at).sort((a,b)=>new Date(b.last_seen_at)-new Date(a.last_seen_at));
   box.innerHTML = `
     <div style="background:linear-gradient(135deg,#ec407a,#ff7043);color:#fff;border-radius:18px;padding:18px;margin-top:4px">
-      <div style="font-size:22px;font-weight:800">Welcome, ${esc(state.myProfile.name)} 💖</div>
+      <div style="font-size:22px;font-weight:800">Welcome to DatingSpark 💖</div>
       <div style="opacity:.95;margin-top:4px">Meet real people, chat free, and find your spark.</div>
       <div style="margin-top:10px;font-weight:700">🟢 ${online.length} people online now</div>
     </div>
